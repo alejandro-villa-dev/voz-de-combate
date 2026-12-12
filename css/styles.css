@@ -332,9 +332,12 @@ a { color: var(--gold); }
 .mic-status {
   top: 2cqw;
   left: 2cqw;
-  font-size: 2.8cqw;
+  /* no pasa de la etiqueta de la misión (centro): los avisos largos ocupan 2 líneas */
+  max-width: 30cqw;
+  font-size: 2.6cqw;
+  line-height: 1.25;
   padding: 0.8cqw 2cqw;
-  border-radius: 5cqw;
+  border-radius: 3cqw;
   background: rgba(0, 0, 0, 0.55);
 }
 .mic-status.is-on::before { content: "● "; color: #4dff88; }
@@ -355,7 +358,7 @@ a { color: var(--gold); }
 .last-command.is-visible { opacity: 1; transition: none; }
 .heard {
   bottom: calc(100% * 72 / 960 + 2cqw);
-  left: 2cqw;
+  left: 17cqw; /* a la derecha del contador de bombas */
   right: 2cqw;
   font-size: 2.8cqw;
   background: rgba(0, 0, 0, 0.55);

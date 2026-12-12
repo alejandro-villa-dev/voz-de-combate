@@ -318,6 +318,7 @@ const fmtTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(
 const micEl = $('[data-mic-status]');
 const heardEl = $('[data-heard]');
 heardEl.hidden = false; // el jugador ve qué entendió el reconocedor
+const HEARD_WORD = { left: 'izquierda', right: 'derecha', fire: 'disparo', bomb: 'bomba', boost: 'pushhh', launch: 'despegar' };
 const MIC_TEXT = {
   off: 'Micrófono apagado',
   requesting: 'Pidiendo permiso…',
@@ -332,7 +333,8 @@ const MIC_TEXT = {
   'nomic-api': 'Este navegador no permite usar el micrófono: usa Chrome actualizado',
   unsupported: 'Este navegador no reconoce voz: usa Chrome',
   error: 'Error de micrófono',
-  network: 'Sin servicio de voz: abre el juego en Google Chrome y revisa tu conexión',
+  network: 'Sin voz del navegador: usa Google Chrome y revisa tu conexión',
+  'network-print': 'Voz del navegador sin conexión · sigo con tu huella de voz',
   installing: 'Descargando reconocimiento de voz en el dispositivo…',
 };
 const checkStatusEl = $('[data-check-status]');
@@ -340,10 +342,13 @@ const voice = createVoiceInput({
   getAudioContext: getContext,
   isOutputBusy: isSfxBusy, // el soplido no se confunde con los efectos del propio juego
   onCommand: (cmd, source) => {
+    // La barrita de abajo también muestra lo que reconoce la huella y el soplido (no solo Chrome)
+    if (source !== 'voice' && !voiceCheck.isRunning()) heardEl.textContent = `✔ ${HEARD_WORD[cmd] ?? cmd} · ${source === 'print' ? 'tu voz' : 'soplido'}`;
     debugLog(`${cmd} (${source === 'print' ? 'huella' : source === 'voice' ? 'chrome' : 'soplido'})`);
     return voiceCheck.isRunning() ? voiceCheck.onCommand(cmd, source) : handleCommand(cmd);
   },
   onStatus: (status, detail) => {
+    if (status === 'network' && voice.hasVoicePrint?.()) status = 'network-print'; // el juego sigue con la huella
     const text = MIC_TEXT[status] + (status === 'listening' && DEBUG ? ` (${detail})` : status === 'error' && detail ? ` (${detail})` : '');
     micEl.textContent = text;
     checkStatusEl.textContent = status === 'listening' ? '' : text;
