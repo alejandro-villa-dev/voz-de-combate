@@ -1,7 +1,7 @@
 // Service Worker: caché para que el juego cargue al instante y gaste menos datos móviles.
 // - Imágenes (assets/): primero caché (no cambian entre versiones; si cambian, subir VERSION).
 // - HTML, CSS y JS: primero red y caché como respaldo, para recibir siempre la última versión.
-const VERSION = 'vdc-v15';
+const VERSION = 'vdc-v16';
 const CORE = [
   './',
   'index.html',

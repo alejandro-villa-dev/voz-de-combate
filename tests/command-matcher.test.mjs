@@ -139,12 +139,12 @@ test('cómo escribe Chrome los trozos (medido con su reconocedor real)', () => {
   assert.deepEqual(s().pushSession('dishara'), ['fire']); // «disara» (antes salía turbo por la «sh»)
   assert.deepEqual(s().pushSession('lisara'), ['fire']);
   assert.deepEqual(s().pushSession('dispárale'), ['fire']);
-  assert.deepEqual(s().pushSession('y para'), []); // «ipara»: «y para» es demasiado común en la TV
+  assert.deepEqual(s().pushSession('y para'), ['fire']); // «ipara» (pedido: «para» también dispara)
 });
 
 test('palabras comunes que se parecen a trozos de órdenes no disparan nada', () => {
   const m = new CommandMatcher();
-  for (const w of ['quien', 'hombre', 'nombre', 'hecho', 'techo', 'fecha', 'pierda', 'tira', 'giro', 'puso', 'para', 'fue',
+  for (const w of ['quien', 'hombre', 'nombre', 'hecho', 'techo', 'fecha', 'pierda', 'tira', 'giro', 'puso', 'fue',
     'separa', 'luego', 'juego', 'quiero', 'esperar', 'pagar', 'llegar', 'tierra', 'cuerda', 'verdad', 'sabia', 'donde', 'estaba']) {
     assert.equal(m.matchWord(w), null, w);
   }
@@ -173,4 +173,12 @@ test('arrancar la misión: «comienza» también cuenta como despegar, sin confu
   const s = new CommandStream(new CommandMatcher());
   for (const t of ['comienza', 'COMIENZAAA', 'comenzar', 'mienza', 'ya comienza']) assert.deepEqual(s.commandsIn(t), ['launch'], t);
   for (const t of ['como', 'comida', 'empieza']) assert.deepEqual(s.commandsIn(t), [], t);
+});
+
+test('«para» también dispara (sin volver órdenes «separa», «paraguas» ni «parada»)', () => {
+  const m = new CommandMatcher();
+  assert.deepEqual(m.matchText('para'), ['fire']);
+  assert.deepEqual(m.matchText('PARAAA'), ['fire']);
+  assert.deepEqual(m.matchText('parar'), ['fire']); // «disparar» a medias
+  for (const w of ['separa', 'paraguas', 'parada']) assert.equal(m.matchWord(normalize(w)), null, w);
 });

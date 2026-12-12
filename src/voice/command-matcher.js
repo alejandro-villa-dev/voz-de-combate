@@ -26,7 +26,9 @@ const BASE_ALIASES = {
   left: ['izquierda', 'isquierda', 'esquierda', 'izquierdo', 'isquierdo', 'quierda', 'izkierda', 'iskierda', 'squierda', 'izquier', 'izq', 'mierda'],
   right: ['derecha', 'drecha', 'derecho', 'dereča', 'direcha', 'derechas', 'erecha', 'dereja', 'derrecha'],
   // «pium» y como suele escribirlo el reconocedor («PM», «pi», «pío», «Pío Pío», «yum»…)
-  fire: ['pium', 'piu', 'pio', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu',
+  // «para»: así escribe Chrome un «dispara» dicho a medias. Es común en la TV, pero tras la prueba
+  // de voz solo cuenta si la huella oyó tu voz cerca del micrófono.
+  fire: ['para', 'pium', 'piu', 'pio', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu',
     'pm', 'pi', 'pim', 'pin', 'pium pium', 'pio pio', 'puim', 'pyum', 'yum', 'ium', 'iun', 'iu', 'piom', 'pion', 'pum pum', 'bim', 'fim',
     // Chrome descarta un «pium» suelto (no es una palabra): también valen palabras reales
     'fuego', 'dispara', 'disparo', 'disparen', 'dispare', 'tiro', 'tiros',
@@ -56,7 +58,7 @@ const FRAGMENTS = [
 ];
 
 // Palabras frecuentes que nunca deben disparar una orden aunque se parezcan.
-const STOP_WORDS = new Set(['de', 'que', 'pues', 'pero', 'por', 'para', 'pie', 'bien', 'eso', 'esa', 'hecha', 'echa', 'era', 'iba', 'pon', 'bo', 'mucho', 'mucha', 'quiero', 'quieres', 'quiere', 'juego', 'juegos', 'luego',
+const STOP_WORDS = new Set(['de', 'que', 'pues', 'pero', 'por', 'pie', 'bien', 'eso', 'esa', 'hecha', 'echa', 'era', 'iba', 'pon', 'bo', 'mucho', 'mucha', 'quiero', 'quieres', 'quiere', 'juego', 'juegos', 'luego',
   // se parecen a trozos de las órdenes
   'fue', 'par', 'pega', 'pagar', 'llegar', 'fecha', 'mecha', 'quiera', 'quieras', 'quieren', 'separa', 'repara', 'des', 'dis', 'ego', 'tir',
   'quien', 'quienes', 'hombre', 'hombres', 'nombre', 'nombres', 'sombra', 'hecho', 'hechos', 'pecho', 'techo', 'dicho', 'lecho',
