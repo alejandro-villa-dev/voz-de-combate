@@ -1,0 +1,64 @@
+# --- Dependencias y builds ---
+node_modules/
+dist/
+build/
+.angular/
+.cache/
+coverage/
+*.tsbuildinfo
+
+# --- Secretos y credenciales (nunca al repo) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+.aws/
+credentials
+credentials.json
+
+# --- AWS (Amplify / CDK / SAM) ---
+amplify/#current-cloud-backend/
+amplify/.config/local-*
+amplify/backend/amplify-meta.json
+amplify/team-provider-info.json
+.amplify/
+amplify_outputs*
+amplifyconfiguration*
+aws-exports.js
+cdk.out/
+.aws-sam/
+samconfig.toml
+
+# --- Fuentes 3D pesadas (no se sirven en la web; solo se usan para renderizar sprites) ---
+*.glb
+*.gltf
+*.blend
+*.blend1
+*.fbx
+*.obj
+
+# --- Documentos de terceros ---
+*.docx
+
+# --- Logs y temporales ---
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+tmp/
+temp/
+
+# --- Sistema operativo ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Editor / herramientas locales ---
+.vscode/
+.idea/
+.claude/settings.local.json
