@@ -7,8 +7,15 @@
 import { prefs } from '../consent.js';
 import { CommandMatcher, CommandStream } from './command-matcher.js';
 import { createHissDetector } from './hiss-detector.js';
+import { createVoiceFilter, NOISE_FILTER_LEVELS } from './voice-filter.js';
 
 const ALIASES_KEY = 'vdc.voiceAliases';
+const FILTER_KEY = 'vdc.noiseFilter';
+
+export function loadNoiseFilter() {
+  const v = prefs.get(FILTER_KEY);
+  return NOISE_FILTER_LEVELS.includes(v) ? v : 'fuerte'; // por defecto: ignora TV y voces lejanas
+}
 
 export function loadPersonalAliases() {
   try {
@@ -48,6 +55,12 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
   let restartTimer = 0;
   let networkErrors = 0;
   let enabled = true; // si es false, se oye pero no se emiten órdenes (p. ej. en calibración)
+  let noiseLevel = loadNoiseFilter();
+  let recMic = null; // micrófono para el reconocedor (con reducción de ruido del navegador)
+  let filter = null; // filtro de voz que alimenta al reconocedor
+  let trackOk = null; // ¿el navegador acepta start(audioTrack)? null = aún no se sabe
+  const voiceSamples = []; // volumen de la voz del jugador en sus últimas órdenes reconocidas
+  let voiceLevel = 0;
 
   async function start() {
     if (active) return;
@@ -69,8 +82,32 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     active = true;
     const ctx = getAudioContext();
     if (ctx) hiss = createHissDetector(ctx, micStream, () => enabled && onCommand('boost', 'hiss'), { isOutputBusy });
+    await buildFilter();
     await createRecognizer();
     listen();
+  }
+
+  /**
+   * Segundo micrófono, ahora sí con reducción de ruido (y aislamiento de voz si el equipo lo
+   * ofrece), pasado por el filtro de voz. El soplido usa el micrófono sin reducción de ruido.
+   */
+  async function buildFilter() {
+    filter?.stop();
+    filter = null;
+    recMic?.getTracks().forEach((t) => t.stop());
+    recMic = null;
+    const ctx = getAudioContext();
+    if (noiseLevel === 'off' || !ctx || trackOk === false) return;
+    try {
+      recMic = await navigator.mediaDevices.getUserMedia({
+        // Sin ganancia automática: subía el volumen en los silencios y con eso la TV de fondo
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, voiceIsolation: true },
+      });
+      filter = createVoiceFilter(ctx, recMic, noiseLevel);
+      filter.setVoiceLevel(voiceLevel);
+    } catch {
+      filter = null; // sin filtro: el reconocedor escucha como antes
+    }
   }
 
   async function createRecognizer() {
@@ -150,11 +187,28 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
   function listen() {
     if (!active || !rec) return;
     stream.reset(); // los índices de resultado empiezan de cero en cada sesión
-    try {
-      rec.start();
-      if (!networkErrors) onStatus('listening', rec.processLocally ? 'local' : 'nube');
-    } catch {
-      /* ya estaba escuchando */
+    let filtered = false;
+    if (filter && trackOk !== false) {
+      try {
+        rec.start(filter.track); // el reconocedor escucha el audio ya limpio
+        trackOk = true;
+        filtered = true;
+      } catch {
+        // Navegador sin start(audioTrack): se deja de intentar y se escucha como antes
+        if (trackOk === null) trackOk = false;
+      }
+    }
+    if (!filtered) {
+      try {
+        rec.start();
+      } catch {
+        /* ya estaba escuchando */
+      }
+    }
+    if (!networkErrors) {
+      const mode = rec.processLocally ? 'local' : 'nube';
+      const cal = voiceLevel ? ' · voz calibrada' : '';
+      onStatus('listening', filtered ? `${mode} · filtro ${noiseLevel}${cal}` : mode);
     }
   }
 
@@ -168,6 +222,10 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     }
     hiss?.stop();
     hiss = null;
+    filter?.stop();
+    filter = null;
+    recMic?.getTracks().forEach((t) => t.stop());
+    recMic = null;
     micStream?.getTracks().forEach((t) => t.stop());
     micStream = null;
     onStatus('off');
@@ -180,6 +238,33 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     micLevel: () => hiss?.level() ?? 0,
     setEnabled(v) {
       enabled = v;
+    },
+    getNoiseFilter: () => noiseLevel,
+    /**
+     * Mide el volumen con que el jugador acaba de decir una orden reconocida. Con la mediana de
+     * las últimas mediciones, el filtro deja de pasar voces lejanas (TV, película, otras personas).
+     */
+    calibrateVoice() {
+      const peak = filter?.recentPeak() ?? 0;
+      if (peak <= 0) return;
+      voiceSamples.push(peak);
+      if (voiceSamples.length > 5) voiceSamples.shift();
+      const sorted = [...voiceSamples].sort((a, b) => a - b);
+      voiceLevel = sorted[Math.floor(sorted.length / 2)];
+      filter?.setVoiceLevel(voiceLevel);
+    },
+    /** Cambia el filtro de ruido ('off' | 'normal' | 'fuerte'); si ya escucha, se aplica al momento. */
+    async setNoiseFilter(level) {
+      if (!NOISE_FILTER_LEVELS.includes(level)) return;
+      noiseLevel = level;
+      prefs.set(FILTER_KEY, level);
+      if (!active) return;
+      await buildFilter();
+      try {
+        rec?.abort(); // al terminar la sesión, onend vuelve a escuchar con el filtro nuevo
+      } catch {
+        /* nada */
+      }
     },
     /** Recarga los alias personales tras una calibración. */
     reloadAliases() {

@@ -37,6 +37,7 @@ function show(name) {
     if (getContext()) playMusic('menu');
   }
   if (name === 'scores') renderScores();
+  if (name === 'settings') renderNoiseFilter();
 }
 
 // ---------- Audio: se desbloquea con la primera interacción ----------
@@ -51,6 +52,29 @@ document.addEventListener('pointerdown', ensureAudio, { once: false, passive: tr
 document.addEventListener('keydown', ensureAudio, { once: false });
 
 // ---------- Menú ----------
+// Filtro de ruido del micrófono (Ajustes)
+const NOISE_HINTS = {
+  off: 'Sin filtro: el reconocedor escucha el micrófono tal cual.',
+  normal: 'Reduce el ruido y zumbidos (ventilador). Tras la prueba de voz ignora voces lejanas, como la TV.',
+  fuerte: 'Solo escucha tu voz cercana y fuerte. Para TV encendida, gente hablando o cuartos ruidosos.',
+};
+function renderNoiseFilter() {
+  const level = voice.getNoiseFilter();
+  for (const c of $$('[data-noise]')) {
+    const sel = c.dataset.noise === level;
+    c.classList.toggle('is-selected', sel);
+    c.setAttribute('aria-checked', String(sel));
+  }
+  $('[data-noise-hint]').textContent = NOISE_HINTS[level];
+}
+for (const chip of $$('[data-noise]')) {
+  chip.addEventListener('click', async () => {
+    await voice.setNoiseFilter(chip.dataset.noise);
+    renderNoiseFilter();
+    playSfx('uiClick');
+  });
+}
+
 for (const chip of $$('[data-difficulty]')) {
   chip.addEventListener('click', () => {
     state.difficulty = chip.dataset.difficulty;

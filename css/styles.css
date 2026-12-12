@@ -265,6 +265,9 @@ a { color: var(--gold); }
 }
 .slider input { width: 100%; accent-color: var(--gold); height: 6cqw; }
 .slider output { text-align: right; }
+.setting { width: 100%; display: grid; gap: 2cqw; text-align: left; }
+.setting__label { font-size: 4.4cqw; font-weight: 700; }
+.setting__hint { margin: 0; font-size: 3.2cqw; opacity: 0.8; min-height: 8cqw; }
 
 /* ---------- Puntuaciones ---------- */
 .scores-wrap { width: 100%; flex: 1; overflow-y: auto; }

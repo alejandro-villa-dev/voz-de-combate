@@ -8,7 +8,7 @@ import { loadPersonalAliases, savePersonalAliases } from './voice-input.js';
 export const CHECK_STEPS = [
   { cmd: 'left', word: 'izquierda', hint: 'Di «izquierda»' },
   { cmd: 'right', word: 'derecha', hint: 'Di «derecha»' },
-  { cmd: 'fire', word: 'pium', hint: 'Di «pium»' },
+  { cmd: 'fire', word: 'pium', hint: 'Di «pium pium», «piu» o «fuego»' },
   { cmd: 'bomb', word: 'bomba', hint: 'Di «bomba»' },
   { cmd: 'boost', word: 'pushhh', hint: 'Sopla «pushhh» (un siseo largo)' },
 ];
@@ -82,7 +82,10 @@ export function createVoiceCheck(root, voice, onPassed) {
       // El detector de soplido solo cuenta en su paso: así no tapa lo que se está diciendo
       if (source === 'hiss' && step.cmd !== 'boost') return;
       if (!CHECK_STEPS.some((s) => s.cmd === cmd)) return; // «despegar» no es parte de la prueba
-      if (cmd === step.cmd) advance(`✔ ¡Entendido: ${step.word}!`);
+      if (cmd === step.cmd) {
+        if (source === 'voice') voice.calibrateVoice(); // así suena tu voz: lo lejano se ignora
+        advance(`✔ ¡Entendido: ${step.word}!`);
+      }
       else heard.textContent = `Eso sonó a «${CHECK_STEPS.find((s) => s.cmd === cmd)?.word}». ${step.hint}.`;
     },
 

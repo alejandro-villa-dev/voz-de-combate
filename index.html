@@ -85,6 +85,15 @@
         <input type="range" min="0" max="100" step="1" data-volume="music">
         <output data-volume-out="music"></output>
       </label>
+      <div class="setting">
+        <span class="setting__label">Filtro de ruido del micrófono</span>
+        <div class="difficulty" role="radiogroup" aria-label="Filtro de ruido del micrófono">
+          <button class="chip" role="radio" aria-checked="false" data-noise="off">Apagado</button>
+          <button class="chip" role="radio" aria-checked="false" data-noise="normal">Normal</button>
+          <button class="chip" role="radio" aria-checked="false" data-noise="fuerte">Fuerte (recomendado)</button>
+        </div>
+        <p class="setting__hint" data-noise-hint></p>
+      </div>
       <button class="btn" data-action="menu">Volver</button>
     </section>
 
@@ -206,7 +215,7 @@
       <table class="cmd-table">
         <tbody>
           <tr><th>«izquierda» / «derecha»</th><td>Te mueves un carril. Tras 1,5 s sin órdenes vuelves al centro.</td></tr>
-          <tr><th>«pium»</th><td>Ráfaga de 6 disparos. Tienes 3 cargas que se recargan en 2 s.</td></tr>
+          <tr><th>«pium pium» / «fuego»</th><td>Ráfaga de 6 disparos. Tienes 3 cargas que se recargan en 2 s. También vale «piu» o «dispara».</td></tr>
           <tr><th>«bomba»</th><td>Lanza una bomba. Empiezas con 3 (contador sobre tus vidas).</td></tr>
           <tr><th>«pushhh»</th><td>Un soplido: el avión se impulsa hacia delante.</td></tr>
         </tbody>

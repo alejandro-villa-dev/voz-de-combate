@@ -64,14 +64,14 @@ test('un índice reutilizado tras un final es una frase nueva (Android)', () => 
 test('basta un trozo de 3 letras de la orden («pim», «ium», «omba», «ushhh»…)', () => {
   const m = new CommandMatcher();
   const cases = {
-    fire: ['pium', 'pim', 'ium', 'piuuu', 'pin', 'piupiu', 'piu', 'pío', 'PM', 'pi', 'Pium!', 'yum', 'iun'],
+    fire: ['pium', 'pim', 'ium', 'piuuu', 'pin', 'piupiu', 'piu', 'pío', 'PM', 'pi', 'Pium!', 'yum', 'iun', 'fuego', 'dispara', 'tiro'],
     bomb: ['bomba', 'omba', 'bommmba', 'bom', 'bumba'],
     boost: ['pushhh', 'ushhh', 'fushh', 'push', 'shhh'],
     left: ['izquierda', 'isquierda', 'quierda', 'esquierda', 'izq'],
     right: ['derecha', 'drecha', 'recha', 'dereja', 'dercha'],
   };
   for (const [cmd, words] of Object.entries(cases)) for (const w of words) assert.deepEqual(m.matchText(w), [cmd], w);
-  for (const w of ['de', 'que', 'pues', 'mucho', 'quiero', 'hola', 'juego', 'fuego', 'casa', 'um', 'pie']) assert.deepEqual(m.matchText(w), [], w);
+  for (const w of ['de', 'que', 'pues', 'mucho', 'quiero', 'hola', 'juego', 'luego', 'casa', 'um', 'pie']) assert.deepEqual(m.matchText(w), [], w);
 });
 
 test('palabra partida por el reconocedor: «de recha», «de echa», «bom ba»', () => {
