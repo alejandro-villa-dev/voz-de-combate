@@ -343,6 +343,7 @@ const checkStatusEl = $('[data-check-status]');
 const voice = createVoiceInput({
   getAudioContext: getContext,
   isOutputBusy: isSfxBusy, // el soplido no se confunde con los efectos del propio juego
+  inCombat: () => Boolean(state.game && state.game.status === 'playing' && !state.paused && !state.inStory),
   onCommand: (cmd, source) => {
     // La barrita de abajo también muestra lo que reconoce la huella y el soplido (no solo Chrome)
     if (source !== 'voice' && !voiceCheck.isRunning()) heardEl.textContent = `✔ ${HEARD_WORD[cmd] ?? cmd} · ${source === 'print' ? 'tu voz' : 'soplido'}`;

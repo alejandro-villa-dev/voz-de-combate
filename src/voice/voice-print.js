@@ -34,6 +34,7 @@ export async function createVoicePrint(ctx, stream, { onCommand, onSegment = () 
   let buf = new Float32Array(FRAME * 4);
   let len = 0;
   let fired = false;
+  let early = true;
   let liveFrames = 0;
   let lastActivity = -Infinity;
   let running = true;
@@ -75,7 +76,7 @@ export async function createVoicePrint(ctx, stream, { onCommand, onSegment = () 
     }
     if (e.type === 'frame') {
       // Decisión anticipada cada 40 ms mientras se habla
-      if (model && !fired && ++liveFrames % 4 === 0) {
+      if (model && early && !fired && ++liveFrames % 4 === 0) {
         const r = model.classify(e.feats, true);
         if (r.cmd) {
           fired = true;
@@ -101,6 +102,13 @@ export async function createVoicePrint(ctx, stream, { onCommand, onSegment = () 
       model = m;
     },
     getModel: () => model,
+    /**
+     * ¿Decidir mientras hablas? Rápido, pero a veces se adelanta con la orden equivocada; cuando
+     * el reconocedor del navegador funciona, la huella espera a que termines la palabra.
+     */
+    setEarly(v) {
+      early = Boolean(v);
+    },
     /** Volumen típico de la voz del jugador (dB): lo que llegue mucho más bajo se ignora. */
     setVoiceDb(db) {
       seg.voiceDb = Number.isFinite(db) ? db : null;

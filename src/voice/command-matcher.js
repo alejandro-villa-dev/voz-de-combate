@@ -57,6 +57,9 @@ const FRAGMENTS = [
   ['right', /derech|drech|direch|rech|dereh|derej|reja$|^dere|^der[eaio]?c|^de?h?e?cha$/],
 ];
 
+// Solo durante el combate: el reconocedor suele escribir «juego» cuando dices «fuego».
+const COMBAT_FIRE = new Set(['juego', 'juegos', 'huego']);
+
 // Palabras frecuentes que nunca deben disparar una orden aunque se parezcan.
 const STOP_WORDS = new Set(['de', 'que', 'pues', 'pero', 'por', 'pie', 'bien', 'eso', 'esa', 'hecha', 'echa', 'era', 'iba', 'pon', 'bo', 'mucho', 'mucha', 'quiero', 'quieres', 'quiere', 'juego', 'juegos', 'luego',
   // se parecen a trozos de las órdenes
@@ -124,6 +127,8 @@ export class CommandMatcher {
   constructor(personalAliases = {}) {
     this.exact = new Map();
     this.fuzzy = []; // [alias, command]
+    // En combate, «juego» es casi siempre «fuego» mal oído; fuera de él no hace nada.
+    this.combat = false;
     for (const [cmd, list] of Object.entries(BASE_ALIASES)) this.addAliases(cmd, list);
     for (const [cmd, list] of Object.entries(personalAliases)) this.addAliases(cmd, list);
   }
@@ -140,6 +145,7 @@ export class CommandMatcher {
 
   /** Orden para una sola palabra ya normalizada, o null. */
   matchWord(word) {
+    if (this.combat && COMBAT_FIRE.has(word)) return 'fire';
     if (!word || STOP_WORDS.has(word)) return null;
     const exact = this.exact.get(word);
     if (exact) return exact;

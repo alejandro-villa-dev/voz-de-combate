@@ -75,7 +75,7 @@ export function isSpeechSupported() {
  * @param {()=>AudioContext|null} [o.getAudioContext]
  * @param {(info:string)=>void} [o.onGate] órdenes descartadas por el filtro de voz cercana (depuración)
  */
-export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, onGate = () => {}, getAudioContext = () => null, isOutputBusy = () => false, lang = 'es-MX' }) {
+export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, onGate = () => {}, getAudioContext = () => null, isOutputBusy = () => false, inCombat = () => false, lang = 'es-MX' }) {
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let matcher = new CommandMatcher(loadPersonalAliases());
   let stream = new CommandStream(matcher);
@@ -86,6 +86,13 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
   let restartTimer = 0;
   let silenceTimer = 0;
   let networkErrors = 0;
+  let chromeOk = false; // ¿el reconocedor del navegador está respondiendo?
+  const setChromeOk = (v) => {
+    if (v === chromeOk) return;
+    chromeOk = v;
+    print?.setEarly(!v); // sin Chrome, la huella decide al instante: es lo único que queda
+    log.debug(v ? 'Reconocedor del navegador activo: la huella espera a que termines la palabra' : 'Sin reconocedor del navegador: la huella decide mientras hablas');
+  };
   let enabled = true; // si es false, se oye pero no se emiten órdenes (p. ej. en calibración)
   let noiseLevel = loadNoiseFilter();
   let sensitivity = loadSensitivity();
@@ -202,6 +209,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
         });
         print.setModel(printModel);
         print.setVoiceDb(printVoiceDb);
+        print.setEarly(!chromeOk);
       } catch (err) {
         log.warn('Huella de voz no disponible en este navegador:', err?.message ?? err);
         print = null; // navegador sin AudioWorklet: solo Chrome
@@ -272,6 +280,8 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
 
     rec.onresult = (ev) => {
       networkErrors = 0;
+      setChromeOk(true);
+      matcher.combat = inCombat();
       // Chrome reparte lo que oye en trozos provisionales y los reacomoda mientras hablas
       // («derecha» + «derecha» → «derecha derecha»). Contar por trozo perdía órdenes repetidas:
       // se cuenta sobre el texto completo de la sesión, que solo crece.
@@ -298,6 +308,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
         // El servicio de reconocimiento no responde (sin internet, o navegador sin servicio de voz:
         // navegador de VS Code, Edge, Brave, Opera...). Se intenta el modo en el dispositivo.
         networkErrors++;
+        setChromeOk(false);
         if (!rec.processLocally && (await tryOnDevice())) return;
         onStatus('network');
       } else if (!['no-speech', 'aborted', 'phrases-not-supported'].includes(ev.error)) {
