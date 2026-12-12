@@ -14,6 +14,8 @@
 //
 // Todo corre en el navegador del jugador: no usa servidores ni genera costos.
 
+import { LevelMeter } from './level-meter.js';
+
 export const NOISE_FILTER_LEVELS = ['off', 'normal', 'fuerte'];
 
 export const GATE_DEFAULTS = {
@@ -75,6 +77,7 @@ export function createVoiceFilter(ctx, stream, level, opts = {}) {
   let voiceLevel = 0;
   let lastLoud = 0;
   let timer = 0;
+  const meter = new LevelMeter();
 
   const loop = () => {
     if (!running) return;
@@ -84,10 +87,13 @@ export function createVoiceFilter(ctx, stream, level, opts = {}) {
     const rms = Math.sqrt(sum / buf.length);
     const now = performance.now();
     recent.push({ t: now, rms });
+    meter.push(rms, now);
     while (recent.length && now - recent[0].t > cfg.peakWindowMs) recent.shift();
 
     const warming = now - started < 600;
-    const threshold = gateThreshold({ noise: noiseRms, voiceLevel, level }, cfg);
+    const base = gateThreshold({ noise: noiseRms, voiceLevel, level }, cfg);
+    // Más sensibilidad = la puerta se abre con menos volumen
+    const threshold = base === null ? null : base / (cfg.sensitivity ?? 1);
     const loud = threshold === null ? true : !warming && rms > threshold;
     if (loud) lastLoud = now;
     // El fondo se aprende de lo que no pasa la puerta (rápido al inicio, luego ~2 s)
@@ -108,6 +114,8 @@ export function createVoiceFilter(ctx, stream, level, opts = {}) {
     noise: () => noiseRms,
     /** Volumen máximo de los últimos ~1,5 s (la orden que se acaba de decir). */
     recentPeak: () => recent.reduce((m, r) => Math.max(m, r.rms), 0),
+    /** Ruido de fondo y pico reciente, sin ganancia automática (lo que oye el reconocedor). */
+    levels: () => meter.levels(),
     /** Fija el volumen de referencia de la voz del jugador (0 = sin calibrar). */
     setVoiceLevel(v) {
       voiceLevel = v > 0 ? v : 0;

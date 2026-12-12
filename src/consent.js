@@ -61,6 +61,7 @@ export async function setConsent(value) {
     /* sin almacenamiento: se volverá a preguntar */
   }
   if (value === 'all') {
+    requestPersistence();
     for (const [k, v] of memory) {
       try {
         localStorage.setItem(k, v);
@@ -72,6 +73,18 @@ export async function setConsent(value) {
     await clearOptionalStorage();
   }
   for (const fn of listeners) fn(value);
+}
+
+/**
+ * Pide al navegador que no borre estos datos por falta de espacio (jugadores y sus voces).
+ * Si no lo concede, localStorage igual se conserva al cerrar el navegador.
+ */
+export function requestPersistence() {
+  try {
+    navigator.storage?.persist?.().catch(() => {});
+  } catch {
+    /* navegador sin StorageManager */
+  }
 }
 
 export function onConsentChange(fn) {

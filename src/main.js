@@ -9,13 +9,31 @@ import { unlockAudio, getContext, getVolume, setVolume, isSfxBusy } from './audi
 import { playSfx } from './audio/sfx.js';
 import { playMusic, stopMusic } from './audio/music.js';
 import { createVoiceInput } from './voice/voice-input.js';
-import { createVoiceCheck } from './voice/voice-check.js';
+import { createVoiceCheck, loadProfiles, saveProfiles } from './voice/voice-check.js';
 import { scoresStore } from './data/scores-store.js';
-import { getConsent, setConsent } from './consent.js';
+import { getConsent, setConsent, prefs, requestPersistence } from './consent.js';
+import { ensurePlayers, hasVoice, cleanName, PLAYER_COUNT_KEY, MAX_PROFILES } from './voice/voice-profiles.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const DEBUG = new URLSearchParams(location.search).has('debug');
+
+// ---------- Depuración en vivo (?debug) ----------
+// Registro de lo que oye y hace el juego. En localhost se envía al servidor local de desarrollo
+// (tools/serve.mjs lo muestra en consola); nunca sale del equipo.
+function debugLog(msg) {
+  if (DEBUG) (window.__vdcLog ??= []).push(`${(performance.now() / 1000).toFixed(2)}s ${msg}`);
+}
+if (DEBUG && ['localhost', '127.0.0.1'].includes(location.hostname)) {
+  let sent = 0;
+  setInterval(() => {
+    const log = window.__vdcLog ?? [];
+    if (log.length <= sent) return;
+    const lines = log.slice(sent);
+    sent = log.length;
+    fetch('/__log', { method: 'POST', body: lines.join('\n'), keepalive: true }).catch(() => {});
+  }, 1000);
+}
 
 const state = {
   difficulty: 'normal',
@@ -28,17 +46,149 @@ const state = {
   acc: 0,
   lastSavedId: null,
   voicePassed: false,
+  player: 1, // lugar (1..3) del jugador que juega ahora
 };
 
 // ---------- Pantallas ----------
 function show(name) {
   for (const s of $$('[data-screen]')) s.hidden = s.dataset.screen !== name;
-  if (name === 'menu' || name === 'planes' || name === 'settings' || name === 'scores') {
+  if (name === 'players') renderPlayers();
+  if (name === 'planes') $('[data-planes-player]').textContent = `Piloto: ${currentPlayer().name}`;
+  if (name === 'menu' || name === 'players' || name === 'planes' || name === 'settings' || name === 'scores') {
     if (getContext()) playMusic('menu');
   }
   if (name === 'scores') renderScores();
-  if (name === 'settings') renderNoiseFilter();
+  if (name === 'settings') {
+    renderNoiseFilter();
+    renderSensitivity();
+    renderVoices();
+  }
 }
+
+// Voces guardadas (Ajustes): hasta 3 personas, cada una con su huella de voz
+function renderVoices() {
+  const ul = $('[data-voices]');
+  ul.textContent = '';
+  const profiles = loadProfiles();
+  for (const p of profiles) {
+    const li = document.createElement('li');
+    const days = Math.floor((Date.now() - p.lastUsed) / 86400000);
+    const when = days <= 0 ? 'usada hoy' : days === 1 ? 'usada ayer' : `usada hace ${days} días`;
+    const status = !hasVoice(p) ? 'sin voz entrenada' : p.lastUsed ? when : 'voz guardada';
+    li.innerHTML = `<span><b></b> · ${status}</span><button class="chip" data-voice-del="${p.id}">Borrar</button>`;
+    li.querySelector('b').textContent = p.name;
+    ul.append(li);
+  }
+  if (!profiles.length) {
+    const li = document.createElement('li');
+    li.textContent = 'Aún no hay jugadores: se crean en «Juego nuevo».';
+    ul.append(li);
+  }
+  $('[data-voices-hint]').textContent =
+    getConsent() === 'all'
+      ? 'Solo se guardan números que describen cómo suenan tus órdenes, nunca el audio, y no salen de este navegador.'
+      : 'Sin aceptar el almacenamiento, tu voz se olvida al cerrar la pestaña. Puedes cambiarlo en «Preferencias de almacenamiento».';
+}
+document.addEventListener('click', (e) => {
+  const del = e.target.closest('[data-voice-del]');
+  if (!del) return;
+  saveProfiles(loadProfiles().filter((p) => p.id !== del.dataset.voiceDel));
+  playSfx('uiClick');
+  renderVoices();
+});
+
+// ---------- Jugadores (hasta 3, cada uno con su nombre y su voz) ----------
+// Se guardan en el navegador (localStorage, vía prefs) junto a su huella de voz: no se usan
+// cookies (pesan ~4 KB y viajarían al servidor en cada petición) y nada sale del equipo.
+function playerCount() {
+  const n = Number(prefs.get(PLAYER_COUNT_KEY));
+  if (n >= 1 && n <= MAX_PROFILES) return n;
+  return Math.max(1, loadProfiles().filter(hasVoice).length);
+}
+
+/** Jugador que juega ahora (se crea si aún no existe). */
+function currentPlayer() {
+  const list = ensurePlayers(loadProfiles(), state.player);
+  return list.find((p) => p.slot === state.player);
+}
+const currentName = (slot) => loadProfiles().find((p) => p.slot === slot)?.name ?? `Jugador ${slot}`;
+
+function renderPlayers() {
+  const count = playerCount();
+  for (const chip of $$('[data-player-count]')) {
+    const on = Number(chip.dataset.playerCount) === count;
+    chip.classList.toggle('is-selected', on);
+    chip.setAttribute('aria-checked', String(on));
+  }
+  const loaded = loadProfiles();
+  const players = ensurePlayers(loaded, count);
+  if (players.length !== loaded.length) saveProfiles(players); // los nuevos quedan guardados
+  const ul = $('[data-players]');
+  ul.textContent = '';
+  for (const p of players.filter((x) => x.slot <= count)) {
+    const li = document.createElement('li');
+    li.innerHTML =
+      `<input maxlength="12" autocomplete="off" aria-label="Nombre del jugador ${p.slot}" data-player-name="${p.slot}">` +
+      `<button class="btn btn--primary" data-player-play="${p.slot}">Jugar</button>` +
+      `<span class="player-voice${hasVoice(p) ? ' is-good' : ''}"></span>` +
+      (hasVoice(p) ? `<button class="btn btn--link" data-player-retrain="${p.slot}">Repetir prueba de voz</button>` : '');
+    li.querySelector('input').value = p.name;
+    li.querySelector('.player-voice').textContent = hasVoice(p)
+      ? '✔ Voz guardada: dirá cada orden una vez'
+      : 'Falta entrenar su voz (dirá cada orden 3 veces)';
+    ul.append(li);
+  }
+  $('[data-players-hint]').textContent =
+    getConsent() === 'all'
+      ? 'Los jugadores y sus voces quedan guardados en este navegador (no el audio, solo números).'
+      : 'Sin aceptar el almacenamiento, los jugadores se olvidan al cerrar la pestaña. Cámbialo en «Preferencias de almacenamiento».';
+}
+
+function renamePlayer(slot, name) {
+  const players = ensurePlayers(loadProfiles(), slot);
+  const p = players.find((x) => x.slot === slot);
+  const clean = cleanName(name, slot);
+  if (p.name === clean) return;
+  p.name = clean;
+  saveProfiles(players);
+}
+
+document.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-player-count]');
+  if (chip) {
+    prefs.set(PLAYER_COUNT_KEY, chip.dataset.playerCount);
+    playSfx('uiClick');
+    renderPlayers();
+    return;
+  }
+  const retrain = e.target.closest('[data-player-retrain]');
+  if (retrain) {
+    const slot = Number(retrain.dataset.playerRetrain);
+    const input = $(`[data-player-name="${slot}"]`);
+    if (input) renamePlayer(slot, input.value);
+    state.player = slot;
+    playSfx('uiClick');
+    retrainVoice();
+    return;
+  }
+  const play = e.target.closest('[data-player-play]');
+  if (!play) return;
+  const slot = Number(play.dataset.playerPlay);
+  const input = $(`[data-player-name="${slot}"]`);
+  if (input) renamePlayer(slot, input.value);
+  if (state.player !== slot) state.voicePassed = false; // otra persona: su propia prueba de voz
+  state.player = slot;
+  if (getConsent() === 'all') requestPersistence();
+  playSfx('uiClick');
+  show('planes');
+});
+document.addEventListener('change', (e) => {
+  const input = e.target.closest?.('[data-player-name]');
+  if (!input) return;
+  const slot = Number(input.dataset.playerName);
+  renamePlayer(slot, input.value);
+  input.value = currentName(slot);
+});
 
 // ---------- Audio: se desbloquea con la primera interacción ----------
 let audioReady = false;
@@ -67,6 +217,27 @@ function renderNoiseFilter() {
   }
   $('[data-noise-hint]').textContent = NOISE_HINTS[level];
 }
+// Sensibilidad del micrófono (Ajustes): 50–200 %, se aplica al momento
+const sensInput = $('[data-mic-sens]');
+function renderSensitivity() {
+  const v = voice.getSensitivity();
+  sensInput.value = v;
+  $('[data-mic-sens-out]').textContent = `${v} %`;
+  $('[data-mic-sens-hint]').textContent =
+    v > 130
+      ? 'Sensibilidad alta: oye voces bajas, pero también más ruido de fondo.'
+      : v < 90
+        ? 'Sensibilidad baja: solo hace caso a voces fuertes y cercanas.'
+        : 'Sensibilidad del micrófono. Súbela si no te oye; bájala si reacciona al ruido o a la TV.';
+}
+sensInput.addEventListener('input', () => {
+  $('[data-mic-sens-out]').textContent = `${sensInput.value} %`;
+});
+sensInput.addEventListener('change', async () => {
+  await voice.setSensitivity(sensInput.value);
+  renderSensitivity();
+});
+
 for (const chip of $$('[data-noise]')) {
   chip.addEventListener('click', async () => {
     await voice.setNoiseFilter(chip.dataset.noise);
@@ -145,7 +316,14 @@ const MIC_TEXT = {
   off: 'Micrófono apagado',
   requesting: 'Pidiendo permiso…',
   listening: 'Escuchando',
-  denied: 'Micrófono bloqueado: actívalo en el candado de la barra de direcciones',
+  denied: 'Micrófono bloqueado para este sitio: actívalo en el candado de la barra de direcciones y recarga',
+  'denied-system': 'El sistema bloquea el micrófono: en Windows, Configuración → Privacidad → Micrófono → permite el acceso a Chrome',
+  nomic: 'No se encontró ningún micrófono: conecta uno (o unos audífonos con micrófono) y recarga',
+  busy: 'El micrófono no responde: puede estar en uso por otro programa (Zoom, Meet, Discord…) o con un error. Ciérralo y recarga',
+  lost: 'Se desconectó el micrófono: vuelve a conectarlo y recarga la página',
+  silent: 'No llega sonido del micrófono: revisa que no esté silenciado (botón del equipo o del sistema)',
+  insecure: 'El micrófono solo funciona en una página segura (https)',
+  'nomic-api': 'Este navegador no permite usar el micrófono: usa Chrome actualizado',
   unsupported: 'Este navegador no reconoce voz: usa Chrome',
   error: 'Error de micrófono',
   network: 'Sin servicio de voz: abre el juego en Google Chrome y revisa tu conexión',
@@ -155,7 +333,10 @@ const checkStatusEl = $('[data-check-status]');
 const voice = createVoiceInput({
   getAudioContext: getContext,
   isOutputBusy: isSfxBusy, // el soplido no se confunde con los efectos del propio juego
-  onCommand: (cmd, source) => (voiceCheck.isRunning() ? voiceCheck.onCommand(cmd, source) : handleCommand(cmd)),
+  onCommand: (cmd, source) => {
+    debugLog(`${cmd} (${source === 'print' ? 'huella' : source === 'voice' ? 'chrome' : 'soplido'})`);
+    return voiceCheck.isRunning() ? voiceCheck.onCommand(cmd, source) : handleCommand(cmd);
+  },
   onStatus: (status, detail) => {
     const text = MIC_TEXT[status] + (status === 'listening' && DEBUG ? ` (${detail})` : status === 'error' && detail ? ` (${detail})` : '');
     micEl.textContent = text;
@@ -164,17 +345,31 @@ const voice = createVoiceInput({
     micEl.classList.toggle('is-off', status !== 'listening');
   },
   onTranscript: (text, isFinal) => {
+    debugLog(`  chrome oyó «${text.trim()}»${isFinal ? ' [final]' : ''}`);
     if (voiceCheck.isRunning()) voiceCheck.onTranscript(text, isFinal);
     heardEl.textContent = `${isFinal ? '✔' : '…'} ${text}`;
   },
 });
 
+if (DEBUG) {
+  window.__vdcVoice = voice; // diagnóstico en desarrollo (?debug)
+  setInterval(() => {
+    const ms = voice.printMaxMs?.() ?? 0;
+    if (ms > 8) debugLog(`huella: procesar el audio tardó hasta ${ms.toFixed(0)} ms (puede causar tirones)`);
+  }, 2000);
+}
+
 // Prueba de voz: se hace al encender el micrófono; al superarla empieza la partida
-const voiceCheck = createVoiceCheck($('[data-screen="voicecheck"]'), voice, () => {
-  state.voicePassed = true;
-  playSfx('reloadDone');
-  startGame();
-});
+const voiceCheck = createVoiceCheck(
+  $('[data-screen="voicecheck"]'),
+  voice,
+  () => {
+    state.voicePassed = true;
+    playSfx('reloadDone');
+    startGame();
+  },
+  { onStepOk: () => playSfx('itemPickup') }, // cada palabra aprobada suena
+);
 
 const CMD_LABEL = { left: '◀ IZQUIERDA', right: 'DERECHA ▶', fire: 'PIUM!', bomb: 'BOMBA!', boost: 'PUSHHH!' };
 const lastCmdEl = $('[data-last-command]');
@@ -185,8 +380,19 @@ function handleCommand(cmd) {
     return;
   }
   if (cmd === 'launch') return; // fuera de la historia «despegar» no hace nada
-  if (!state.game || state.paused) return;
+  if (!state.game || state.paused) {
+    debugLog(`  → ${cmd} ignorada (${state.paused ? 'juego en pausa' : 'sin partida'})`);
+    return;
+  }
+  const before = state.game.events.length;
   command(state.game, cmd);
+  if (DEBUG) {
+    const w = state.game.weapon;
+    const blocked = state.game.events.slice(before).includes('locked');
+    if (cmd === 'fire') debugLog(blocked ? `  → disparo BLOQUEADO: sin cargas (recarga ${w.meter.toFixed(1)}/3)` : `  → disparo OK (quedan ${w.ammo} cargas, ${w.queue} ráfagas en cola)`);
+    else if (cmd === 'bomb' && blocked) debugLog('  → bomba BLOQUEADA: no quedan bombas');
+    else debugLog(`  → ${cmd} ejecutada`);
+  }
   lastCmdEl.textContent = CMD_LABEL[cmd] ?? cmd;
   lastCmdEl.classList.add('is-visible');
   clearTimeout(lastCmdTimer);
@@ -298,6 +504,7 @@ function frame(now) {
   if (!g) return;
   const dt = Math.min(0.25, (now - state.lastFrame) / 1000);
   state.lastFrame = now;
+  if (DEBUG && dt > 0.06 && !state.paused && !state.inStory) debugLog(`TIRÓN: un cuadro tardó ${Math.round(dt * 1000)} ms`);
   if (!state.paused && !state.inStory) {
     state.acc += dt;
     while (state.acc >= STEP) {
@@ -343,6 +550,7 @@ async function showResults(g) {
   $('[data-result-time]').textContent = `Tiempo total ${fmtTime(c.time)} · ${c.kills} enemigos · ${g.difficulty === 'dificil' ? 'Difícil' : 'Normal'}`;
   const form = $('[data-save-form]');
   form.hidden = !(c.score > 0 && (await scoresStore.qualifies(c.score)));
+  if (!form.hidden && !form.elements.name.value) form.elements.name.value = currentPlayer().name;
   form.dataset.saved = '';
   overlay.hidden = false;
 }
@@ -374,10 +582,25 @@ function togglePause(force) {
   $('[data-overlay="pause"]').hidden = !state.paused;
 }
 
-function beginVoiceCheck() {
+function beginVoiceCheck(opts = {}) {
   $('[data-modal="mic"]').hidden = true;
   show('voicecheck');
-  voiceCheck.start();
+  voiceCheck.start(currentPlayer(), opts);
+}
+
+/** Repetir la prueba de voz cuando el jugador quiera (entrena su voz de nuevo). */
+async function retrainVoice() {
+  if (state.game) {
+    cancelAnimationFrame(state.rafId);
+    state.game = null;
+    state.paused = false;
+    $('[data-overlay="pause"]').hidden = true;
+    stopMusic();
+  }
+  state.voicePassed = false;
+  await ensureAudio();
+  if (!voice.isActive()) await voice.start();
+  beginVoiceCheck({ retrain: true });
 }
 
 function quitToMenu() {
@@ -397,7 +620,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- Acciones de botones ----------
 const ACTIONS = {
-  'new-game': () => show('planes'),
+  'new-game': () => show('players'),
   menu: () => show('menu'),
   settings: () => show('settings'),
   scores: () => {
@@ -425,7 +648,9 @@ const ACTIONS = {
     await voice.start();
     beginVoiceCheck(); // primero se comprueba que la voz se entiende; luego empieza la partida
   },
-  'check-restart': () => voiceCheck.start(),
+  'check-restart': () => voiceCheck.start(currentPlayer()),
+  'check-retrain': () => voiceCheck.start(currentPlayer(), { retrain: true }),
+  'voice-retrain': () => retrainVoice(),
   'check-skip': () => {
     voiceCheck.stop();
     startGame();

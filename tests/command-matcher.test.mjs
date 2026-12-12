@@ -84,7 +84,7 @@ test('palabra partida por el reconocedor: «de recha», «de echa», «bom ba»'
 
 test('«despegar» y sus trozos: despega, espegar, egar', () => {
   const m = new CommandMatcher();
-  for (const w of ['despegar', 'Despega', 'espegar', 'egar', 'despeguen', 'DESPEGAAAR']) assert.deepEqual(m.matchText(w), ['launch'], w);
+  for (const w of ['despegar', 'Despega', 'espegar', 'epegar', 'Epega', 'egar', 'despeguen', 'DESPEGAAAR']) assert.deepEqual(m.matchText(w), ['launch'], w);
   for (const w of ['llegar', 'pagar', 'pega']) assert.notDeepEqual(m.matchText(w), ['launch'], w);
 });
 
@@ -97,4 +97,65 @@ test('órdenes repetidas no se pierden aunque Chrome reacomode los trozos de la 
   assert.deepEqual(s.pushSession('derecha derecha derecha'), ['right']);
   assert.deepEqual(s.pushSession('derecha derecha derecha pium bom'), ['fire', 'bomb']);
   assert.deepEqual(s.pushSession('derecha derecha derecha pium bomba'), []);
+});
+
+test('trozos de 3+ letras de cada orden, también con una letra perdida o cambiada', () => {
+  const m = new CommandMatcher();
+  const cases = {
+    fire: ['dispara', 'ispara', 'ipara', 'disara', 'spara', 'isparo', 'uego', 'fueg', 'iro', 'ium', 'pim'],
+    left: ['zquierda', 'uierda', 'ierda', 'izqui', 'iquierda', 'izquerda'],
+    right: ['erecha', 'recha', 'derec', 'dereca', 'ereca'],
+    bomb: ['omba', 'mba', 'bonba', 'boma'],
+    boost: ['ush', 'shh', 'fush'],
+    launch: ['espegar', 'spegar', 'epegar', 'egar', 'despe'],
+  };
+  for (const [cmd, words] of Object.entries(cases)) for (const w of words) assert.equal(m.matchWord(w), cmd, w);
+});
+
+test('Chrome achica y vuelve a agrandar la frase: la orden no se repite', () => {
+  const s = new CommandStream(new CommandMatcher());
+  assert.deepEqual(s.pushSession('bomba'), ['bomb']);
+  assert.deepEqual(s.pushSession('bomba bomba'), ['bomb']); // Chrome la duplicó: se acepta (no se sabe)
+  assert.deepEqual(s.pushSession('bomba Y a dónde'), []);
+  assert.deepEqual(s.pushSession('bomba bomba'), []); // vuelve a crecer: ya estaba contada
+  assert.deepEqual(s.pushSession('bomba bomba izquierda'), ['left']);
+  const t = new CommandStream(new CommandMatcher());
+  t.pushSession('derecha derecha');
+  assert.deepEqual(t.pushSession('derecha'), []);
+  assert.deepEqual(t.pushSession('derecha izquierda'), ['left']); // corrección: no se pierde
+});
+
+test('palabras de una película unidas no forman órdenes («no pierda» no es izquierda)', () => {
+  const s = new CommandStream(new CommandMatcher());
+  assert.deepEqual(s.pushSession('no pierda problemas'), []);
+  assert.deepEqual(new CommandStream(new CommandMatcher()).pushSession('de recha'), ['right']);
+});
+
+test('cómo escribe Chrome los trozos (medido con su reconocedor real)', () => {
+  const s = () => new CommandStream(new CommandMatcher());
+  assert.deepEqual(s().pushSession('mierda'), ['left']); // «ierda»
+  assert.deepEqual(s().pushSession('es pegar'), ['launch']); // «espegar»
+  assert.deepEqual(s().pushSession('en pegar'), ['launch']); // «epegar»
+  assert.deepEqual(s().pushSession('dishara'), ['fire']); // «disara» (antes salía turbo por la «sh»)
+  assert.deepEqual(s().pushSession('lisara'), ['fire']);
+  assert.deepEqual(s().pushSession('dispárale'), ['fire']);
+  assert.deepEqual(s().pushSession('y para'), []); // «ipara»: «y para» es demasiado común en la TV
+});
+
+test('palabras comunes que se parecen a trozos de órdenes no disparan nada', () => {
+  const m = new CommandMatcher();
+  for (const w of ['quien', 'hombre', 'nombre', 'hecho', 'techo', 'fecha', 'pierda', 'tira', 'giro', 'puso', 'para', 'fue',
+    'separa', 'luego', 'juego', 'quiero', 'esperar', 'pagar', 'llegar', 'tierra', 'cuerda', 'verdad', 'sabia', 'donde', 'estaba']) {
+    assert.equal(m.matchWord(w), null, w);
+  }
+});
+
+test('si Chrome corrige palabras de la TV por una orden, la orden no se pierde', () => {
+  const s = new CommandStream(new CommandMatcher());
+  // La TV mete «a la casa» y Chrome lo reescribe como «derecha»: antes se perdía
+  assert.deepEqual(s.pushSession('a la casa'), []);
+  assert.deepEqual(s.pushSession('derecha'), ['right']);
+  assert.deepEqual(s.pushSession('y entonces derecha izquierda'), ['left']);
+  assert.deepEqual(s.pushSession('derecha izquierda'), []);
+  assert.deepEqual(s.pushSession('derecha izquierda de recha'), ['right']);
 });

@@ -32,7 +32,7 @@ export const WEAPON = {
 
 export const BOMB = {
   speed: 520,
-  radius: 90, // provisional: radio de daño
+  radius: 203, // radio de daño (y del dibujo de la explosión): ~75 % del ancho de la pantalla
   damage: 6,
   cooldown: 3, // s entre bombas
   start: 3, // bombas al empezar la partida

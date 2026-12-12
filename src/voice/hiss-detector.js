@@ -3,6 +3,8 @@
 // tienen energía concentrada en graves/medios. Criterio: proporción de energía sobre 3 kHz
 // alta y sostenida al menos `minMs`. Es independiente del idioma y no usa red.
 
+import { LevelMeter } from './level-meter.js';
+
 export const HISS_DEFAULTS = {
   minMs: 150, // duración mínima del siseo (corta: el impulso responde casi al instante)
   highRatio: 0.5, // fracción de energía por encima de splitHz
@@ -46,6 +48,7 @@ export function createHissDetector(ctx, stream, onHiss, opts = {}) {
   const started = performance.now();
   let noiseHigh = 0; // energía aguda del fondo
   let noiseRms = 0; // volumen del fondo
+  const meter = new LevelMeter();
   let hissSince = 0;
   let lastFire = 0;
   let running = true;
@@ -58,6 +61,7 @@ export function createHissDetector(ctx, stream, onHiss, opts = {}) {
     for (let i = 0; i < time.length; i++) rms += time[i] * time[i];
     rms = Math.sqrt(rms / time.length);
     lastLevel = rms;
+    meter.push(rms / cfg.gain, performance.now()); // barras de diagnóstico (si no hay filtro de voz)
 
     analyser.getFloatFrequencyData(freq);
     let low = 0;
@@ -111,6 +115,8 @@ export function createHissDetector(ctx, stream, onHiss, opts = {}) {
     level: () => lastLevel,
     /** Nivel del ruido de fondo medido (diagnóstico). */
     noise: () => noiseRms,
+    /** Ruido de fondo (piso) y pico reciente del micrófono, en RMS. */
+    levels: () => meter.levels(),
     stop() {
       running = false;
       source.disconnect();

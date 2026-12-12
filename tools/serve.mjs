@@ -23,7 +23,26 @@ const TYPES = {
 // Solo se sirve lo que usa el juego (no los originales pesados ni herramientas)
 const ALLOWED = ['index.html', 'diagnostico-voz.html', 'manifest.webmanifest', 'sw.js', 'css', 'src', 'assets', 'legal'];
 
+const LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+
 createServer(async (req, res) => {
+  // Registro de depuración del juego (?debug): solo desde este mismo equipo, se muestra en consola
+  if (req.method === 'POST' && req.url === '/__log') {
+    if (!LOOPBACK.includes(req.socket.remoteAddress)) {
+      res.writeHead(403).end();
+      return;
+    }
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', (c) => {
+      if (body.length < 65536) body += c;
+    });
+    req.on('end', () => {
+      for (const line of body.split('\n')) if (line.trim()) console.log(`[juego] ${line}`);
+      res.writeHead(204).end();
+    });
+    return;
+  }
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path.endsWith('/')) path += 'index.html';

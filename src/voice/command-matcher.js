@@ -22,32 +22,77 @@ export function normalize(text) {
 
 // Variantes aceptadas por orden (se normalizan al cargar).
 const BASE_ALIASES = {
-  left: ['izquierda', 'isquierda', 'esquierda', 'izquierdo', 'isquierdo', 'quierda', 'izkierda', 'iskierda', 'squierda', 'izquier', 'izq'],
+  // Chrome escribe «ierda» (izquierda cortada) como «mierda»
+  left: ['izquierda', 'isquierda', 'esquierda', 'izquierdo', 'isquierdo', 'quierda', 'izkierda', 'iskierda', 'squierda', 'izquier', 'izq', 'mierda'],
   right: ['derecha', 'drecha', 'derecho', 'dereča', 'direcha', 'derechas', 'erecha', 'dereja', 'derrecha'],
   // «pium» y como suele escribirlo el reconocedor («PM», «pi», «pío», «Pío Pío», «yum»…)
   fire: ['pium', 'piu', 'pio', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu',
     'pm', 'pi', 'pim', 'pin', 'pium pium', 'pio pio', 'puim', 'pyum', 'yum', 'ium', 'iun', 'iu', 'piom', 'pion', 'pum pum', 'bim', 'fim',
     // Chrome descarta un «pium» suelto (no es una palabra): también valen palabras reales
-    'fuego', 'dispara', 'disparo', 'disparen', 'dispare', 'tiro', 'tiros'],
+    'fuego', 'dispara', 'disparo', 'disparen', 'dispare', 'tiro', 'tiros',
+    // cómo escribe Chrome «disara» y «dispárale»
+    'dishara', 'lisara', 'disara', 'disparale', 'dispa'],
   bomb: ['bomba', 'bonba', 'bom', 'bum', 'bomb', 'pompa', 'bombas', 'vomba', 'bomva', 'boma', 'bumba', 'bomba bomba', 'omba', 'bon'],
   // «despegar» (pantalla de historia): también sus trozos «despega», «espegar», «egar»
-  launch: ['despegar', 'despega', 'despeguen', 'despegue', 'despeguemos', 'espegar', 'espega', 'egar', 'despegamos'],
+  // Chrome escribe «espegar» como «es pegar» (se unen solas) y «epegar» como «en pegar» o «pegar».
+  // Solo cuenta en la pantalla de historia, así que «pegar» no estorba durante la partida.
+  launch: ['despegar', 'despega', 'despeguen', 'despegue', 'despeguemos', 'espegar', 'espega', 'epegar', 'epega', 'egar', 'despegamos',
+    'pegar', 'enpegar', 'enpega'],
   boost: ['push', 'pushh', 'ush', 'fush', 'bush', 'puch', 'fuch', 'shh', 'sh', 'pus', 'fus', 'chu', 'shu'],
 };
 
 // Trozos (de 3 letras o más) que delatan cada orden aunque el resto de la palabra salga mal.
 // Se revisan en este orden; están elegidos para no chocar entre sí ni con palabras comunes.
 const FRAGMENTS = [
-  ['boost', /sh|^[pfbv]?u(s|ch|x)$|^[pfbv]u(s|ch)h?[aeiou]?$/],
+  // «sh» al principio o al final («shh», «ush», «fush»); en medio no («dishara» es «dispara»)
+  ['boost', /^sh|sh$|^[pfbv]?u(s|ch|x)$|^[pfbv]u(s|ch)h?[aeiou]?$/],
   ['fire', /piu|ium|pim|biu|fiu|pyu|pew|bium|^p[iy][nmo]$|^[ptkb]iu|^iu|^pi$|^pm$|^yum$|^dispar|^fueg/],
   ['bomb', /bom|omba|omb|umba|bonb|vomb|pomp|^bum|^bon$|^bomb/],
-  ['launch', /despeg|espeg|spega|^egar$|^despe/],
+  ['launch', /despeg|espeg|spega|^epeg|^egar$|^despe/],
   ['left', /izq|isq|esq|zqu|squ|izk|isk|quierd|kierd|ierda|ierdo|^izqu/],
   ['right', /derech|drech|direch|rech|dereh|derej|reja$|^dere|^der[eaio]?c|^de?h?e?cha$/],
 ];
 
 // Palabras frecuentes que nunca deben disparar una orden aunque se parezcan.
-const STOP_WORDS = new Set(['de', 'que', 'pues', 'pero', 'por', 'para', 'pie', 'bien', 'eso', 'esa', 'hecha', 'echa', 'era', 'iba', 'pon', 'bo', 'mucho', 'mucha', 'quiero', 'quieres', 'quiere', 'juego', 'juegos', 'luego']);
+const STOP_WORDS = new Set(['de', 'que', 'pues', 'pero', 'por', 'para', 'pie', 'bien', 'eso', 'esa', 'hecha', 'echa', 'era', 'iba', 'pon', 'bo', 'mucho', 'mucha', 'quiero', 'quieres', 'quiere', 'juego', 'juegos', 'luego',
+  // se parecen a trozos de las órdenes
+  'fue', 'par', 'pega', 'pagar', 'llegar', 'fecha', 'mecha', 'quiera', 'quieras', 'quieren', 'separa', 'repara', 'des', 'dis', 'ego', 'tir',
+  'quien', 'quienes', 'hombre', 'hombres', 'nombre', 'nombres', 'sombra', 'hecho', 'hechos', 'pecho', 'techo', 'dicho', 'lecho',
+  'pierda', 'pierdas', 'tira', 'tiran', 'giro', 'puso', 'pimienta', 'pimiento', 'ere', 'esperar', 'espera', 'empezar',
+  'despertar', 'despierta']);
+
+// Palabras completas de cada orden. De ellas salen solos todos sus trozos de 3 letras o más
+// («dispara» → «ispara», «ipara»… y con una letra perdida, «disara»). Así se acepta la orden
+// aunque el reconocedor oiga solo una parte de la palabra.
+const COMMAND_WORDS = {
+  left: ['izquierda', 'izquierdo'],
+  right: ['derecha', 'derecho'],
+  fire: ['pium', 'dispara', 'disparo', 'disparen', 'fuego', 'tiro'],
+  bomb: ['bomba'],
+  boost: ['push'],
+  launch: ['despegar', 'despega'],
+};
+
+/** Trozos de 3 letras o más de cada orden que no se repiten entre órdenes. */
+function buildParts() {
+  const owner = new Map();
+  for (const [cmd, words] of Object.entries(COMMAND_WORDS)) {
+    for (const w of words) {
+      for (let i = 0; i < w.length; i++) {
+        for (let j = i + 3; j <= w.length; j++) {
+          const p = w.slice(i, j);
+          const prev = owner.get(p);
+          owner.set(p, prev && prev !== cmd ? null : cmd); // compartido entre órdenes: no vale
+        }
+      }
+    }
+  }
+  return new Map([...owner].filter(([p, c]) => c && !STOP_WORDS.has(p)));
+}
+const PARTS = buildParts();
+// Trozos largos (5+ letras): se aceptan con una letra cambiada, de más o de menos.
+// «despegar» queda fuera: «pagar», «llegar» quedarían a una letra.
+const LONG_PARTS = [...PARTS].filter(([p, c]) => p.length >= 5 && c !== 'launch');
 
 // Prefijos seguros (palabras largas cortadas por el reconocedor a mitad de frase).
 const PREFIXES = [
@@ -100,6 +145,17 @@ export class CommandMatcher {
       if (prefixes.some((p) => word.startsWith(p))) return cmd;
     }
     for (const [cmd, re] of FRAGMENTS) if (re.test(word)) return cmd;
+    // Trozo de 3+ letras de una orden («ispara», «ierda», «omba»)
+    const part = PARTS.get(word);
+    if (part) return part;
+    // Palabra que contiene un trozo largo («disparale» → dispara)
+    for (const [p, cmd] of LONG_PARTS) if (word.includes(p)) return cmd;
+    // Trozo largo con una letra perdida o cambiada («disara», «iquierda», «derecja»)
+    if (word.length >= 5) {
+      for (const [p, cmd] of LONG_PARTS) {
+        if (Math.abs(p.length - word.length) <= 1 && levenshtein(word, p) <= 1) return cmd;
+      }
+    }
     if (word.length < 4) return null;
     const maxDist = word.length >= 7 ? 2 : 1;
     let best = null;
@@ -113,6 +169,15 @@ export class CommandMatcher {
       }
     }
     return bestDist <= maxDist ? best : null;
+  }
+
+  /**
+   * Dos palabras unidas («de recha», «es pegar»): solo valen si juntas forman exactamente una
+   * orden o un trozo de ella; así «no pierda» de una película no se vuelve «izquierda».
+   */
+  matchJoined(raw) {
+    const w = normalize(raw);
+    return this.exact.get(w) ?? PARTS.get(w) ?? null;
   }
 
   /** Lista de órdenes en el orden en que aparecen en una frase. */
@@ -132,6 +197,7 @@ export class CommandStream {
     this.matcher = matcher;
     this.consumed = new Map(); // índice del resultado → nº de palabras ya procesadas
     this.finalText = new Map(); // índice → texto final ya contado
+    this.sessionRef = []; // órdenes ya emitidas en la sesión actual del reconocedor
   }
 
   /**
@@ -189,11 +255,50 @@ export class CommandStream {
    * @returns {string[]} órdenes nuevas
    */
   pushSession(text) {
-    return this.push('session', text, false);
+    // Se cuentan las órdenes (no las palabras): si Chrome corrige «a la» → «derecha», o borra
+    // palabras de la TV, la orden igual se emite. Chrome también achica y vuelve a agrandar la
+    // frase («bomba bomba» → «bomba y a dónde» → «bomba bomba»): lo ya emitido no se repite.
+    const cmds = this.commandsIn(text);
+    const ref = this.sessionRef;
+    let p = 0;
+    while (p < cmds.length && p < ref.length && cmds[p] === ref[p]) p++;
+    // Órdenes nuevas: las que sobran respecto de lo ya emitido desde donde difieren
+    const left = new Map();
+    for (const c of ref.slice(p)) left.set(c, (left.get(c) ?? 0) + 1);
+    const fresh = [];
+    for (const c of cmds.slice(p)) {
+      if (left.get(c)) left.set(c, left.get(c) - 1);
+      else fresh.push(c);
+    }
+    // Si la frase se achicó, se recuerda lo emitido (por si vuelve a crecer)
+    this.sessionRef = cmds.length >= ref.length ? cmds : cmds.concat(ref.slice(cmds.length));
+    return fresh;
+  }
+
+  /** Órdenes de un texto, uniendo palabras partidas («de recha»). */
+  commandsIn(text) {
+    const words = normalize(text).split(' ').filter(Boolean);
+    const out = [];
+    for (let i = 0; i < words.length; i++) {
+      const cmd = this.matcher.matchWord(words[i]);
+      if (cmd) {
+        out.push(cmd);
+        continue;
+      }
+      if (i + 1 < words.length && !this.matcher.matchWord(words[i + 1])) {
+        const joined = this.matcher.matchJoined(words[i] + words[i + 1]);
+        if (joined) {
+          out.push(joined);
+          i++;
+        }
+      }
+    }
+    return out;
   }
 
   reset() {
     this.consumed.clear();
     this.finalText.clear();
+    this.sessionRef = [];
   }
 }

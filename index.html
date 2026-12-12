@@ -44,18 +44,33 @@
         <button class="btn" data-action="scores">Mejores puntuaciones</button>
         <button class="btn" data-action="settings">Ajustes</button>
       </nav>
-      <p class="voice-help">Di <b>«izquierda»</b>, <b>«derecha»</b>, <b>«pium»</b>, <b>«bomba»</b> o sopla <b>«pushhh»</b></p>
+      <p class="voice-help">Di <b>«izquierda»</b>, <b>«derecha»</b>, <b>«pium»</b> (o «disparar», «fuego»), <b>«bomba»</b> o sopla <b>«pushhh»</b></p>
       <footer class="credits">
         <p>Proyecto para la <b>Hackathon AWS desde Cero</b> de <b>Código Facilito</b> (diciembre 2026).</p>
         <p class="small">No es un producto oficial de Código Facilito ni de AWS.</p>
       </footer>
     </section>
 
+    <!-- JUGADORES: cuántos van a jugar y quién juega ahora (cada uno con su voz guardada) -->
+    <section class="screen screen--players" data-screen="players" hidden>
+      <h2>¿Cuántos jugadores?</h2>
+      <div class="difficulty" role="radiogroup" aria-label="Número de jugadores">
+        <button class="chip" role="radio" aria-checked="false" data-player-count="1">1</button>
+        <button class="chip" role="radio" aria-checked="false" data-player-count="2">2</button>
+        <button class="chip" role="radio" aria-checked="false" data-player-count="3">3</button>
+      </div>
+      <p class="small">Cada jugador entrena su voz una vez; después basta con decir cada orden una vez.</p>
+      <ul class="players" data-players></ul>
+      <p class="small" data-players-hint></p>
+      <button class="btn" data-action="menu">Volver</button>
+    </section>
+
     <!-- SELECCIÓN DE AVIÓN -->
     <section class="screen screen--planes" data-screen="planes" hidden>
       <h2>Elige tu avión</h2>
+      <p class="small" data-planes-player></p>
       <div class="planes" data-planes></div>
-      <button class="btn" data-action="menu">Volver</button>
+      <button class="btn" data-action="new-game">Volver</button>
     </section>
 
     <!-- PRUEBA DE VOZ (antes de cada partida) -->
@@ -63,11 +78,17 @@
       <h2>Prueba de voz</h2>
       <p class="small">Di cada orden cuando se ilumine. Si te entiendo, despegamos.</p>
       <ol class="check-list" data-check="list"></ol>
+      <p class="check-ok" data-check="ok" role="status" hidden></p>
       <p class="check-prompt" data-check="prompt"></p>
-      <div class="check-meter" aria-hidden="true"><i data-check="meter"></i></div>
+      <div class="check-levels" aria-hidden="true">
+        <span>Tu voz</span><div class="check-meter"><i data-check="meter"></i></div>
+        <span>Ruido</span><div class="check-meter check-meter--noise"><i data-check="noise"></i></div>
+      </div>
+      <p class="check-diag" data-check="diag" aria-live="polite"></p>
       <p class="check-heard" data-check="heard" aria-live="polite"></p>
       <p class="small" data-check-status></p>
       <button class="btn" data-action="check-restart">Reiniciar prueba</button>
+      <button class="btn" data-action="check-retrain">Entrenar mi voz de nuevo</button>
       <button class="btn btn--link" data-action="check-skip">Omitir y jugar con teclado</button>
       <button class="btn" data-action="quit">Volver al menú</button>
     </section>
@@ -93,6 +114,17 @@
           <button class="chip" role="radio" aria-checked="false" data-noise="fuerte">Fuerte (recomendado)</button>
         </div>
         <p class="setting__hint" data-noise-hint></p>
+      </div>
+      <label class="slider">
+        <span>Micrófono</span>
+        <input type="range" min="50" max="200" step="5" data-mic-sens aria-label="Sensibilidad del micrófono">
+        <output data-mic-sens-out></output>
+      </label>
+      <p class="setting__hint" data-mic-sens-hint></p>
+      <div class="setting">
+        <span class="setting__label">Voces guardadas (hasta 3 personas)</span>
+        <ul class="voices" data-voices></ul>
+        <p class="setting__hint" data-voices-hint></p>
       </div>
       <button class="btn" data-action="menu">Volver</button>
     </section>
@@ -166,6 +198,7 @@
       <div class="overlay" data-overlay="pause" hidden>
         <h2>Pausa</h2>
         <button class="btn btn--primary" data-action="resume">Continuar</button>
+        <button class="btn" data-action="voice-retrain">Repetir prueba de voz</button>
         <button class="btn" data-action="quit">Salir al menú</button>
       </div>
 

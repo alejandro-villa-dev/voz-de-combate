@@ -6,8 +6,10 @@
 
 import { prefs } from '../consent.js';
 import { CommandMatcher, CommandStream } from './command-matcher.js';
-import { createHissDetector } from './hiss-detector.js';
+import { createHissDetector, HISS_DEFAULTS } from './hiss-detector.js';
+import { SEG_DEFAULTS } from './kws-core.js';
 import { createVoiceFilter, NOISE_FILTER_LEVELS } from './voice-filter.js';
+import { createVoicePrint, isVoicePrintSupported } from './voice-print.js';
 
 const ALIASES_KEY = 'vdc.voiceAliases';
 const FILTER_KEY = 'vdc.noiseFilter';
@@ -15,6 +17,33 @@ const FILTER_KEY = 'vdc.noiseFilter';
 export function loadNoiseFilter() {
   const v = prefs.get(FILTER_KEY);
   return NOISE_FILTER_LEVELS.includes(v) ? v : 'fuerte'; // por defecto: ignora TV y voces lejanas
+}
+
+// Sensibilidad del micrófono (Ajustes): 100 % = valores de fábrica; más alto = oye voces y
+// soplidos más bajos (y también más ruido); más bajo = solo sonidos fuertes y cercanos.
+const SENS_KEY = 'vdc.micSensitivity';
+export const SENSITIVITY = { min: 50, max: 200, step: 5, default: 115 };
+
+export function loadSensitivity() {
+  const v = Number(prefs.get(SENS_KEY));
+  return Number.isFinite(v) && v >= SENSITIVITY.min && v <= SENSITIVITY.max ? v : SENSITIVITY.default;
+}
+
+/** Umbrales de cada «oído» del juego para una sensibilidad dada (en %). */
+export function sensitivityOptions(pct) {
+  const s = Math.max(SENSITIVITY.min, Math.min(SENSITIVITY.max, pct)) / 100;
+  return {
+    // Soplido: menos volumen y menos subida sobre el fondo para dispararse
+    hiss: {
+      minLevel: HISS_DEFAULTS.minLevel / s,
+      riseFactor: Math.max(1.5, HISS_DEFAULTS.riseFactor / s),
+      rmsFactor: Math.max(1.2, HISS_DEFAULTS.rmsFactor / s),
+    },
+    // Huella: empieza a escuchar más cerca del ruido y acepta voces algo más lejanas
+    seg: { startDb: SEG_DEFAULTS.startDb / s, nearDb: SEG_DEFAULTS.nearDb * s },
+    // Filtro de Chrome: la puerta de voz se abre con menos volumen
+    sensitivity: s,
+  };
 }
 
 export function loadPersonalAliases() {
@@ -53,20 +82,40 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
   let micStream = null;
   let hiss = null;
   let restartTimer = 0;
+  let silenceTimer = 0;
   let networkErrors = 0;
   let enabled = true; // si es false, se oye pero no se emiten órdenes (p. ej. en calibración)
   let noiseLevel = loadNoiseFilter();
+  let sensitivity = loadSensitivity();
   let recMic = null; // micrófono para el reconocedor (con reducción de ruido del navegador)
   let filter = null; // filtro de voz que alimenta al reconocedor
   let trackOk = null; // ¿el navegador acepta start(audioTrack)? null = aún no se sabe
   const voiceSamples = []; // volumen de la voz del jugador en sus últimas órdenes reconocidas
   let voiceLevel = 0;
+  let print = null; // huella de voz en vivo
+  let printModel = null; // huella del jugador (null = aún sin prueba de voz)
+  let printVoiceDb = null;
+  const segmentListeners = new Set(); // la prueba de voz escucha cada palabra detectada
+  const recent = []; // órdenes recientes de cada fuente (para no repetir la misma)
+  const DEDUPE_MS = 2000; // Chrome a veces tarda hasta ~1,5 s en entregar una palabra
 
   async function start() {
     if (active) return;
-    if (!Rec) {
-      onStatus('unsupported');
+    // Sin reconocedor del navegador (Firefox, Safari antiguos) igual se juega con la huella de voz
+    // Sin getUserMedia: la página no está en https (o el navegador es muy antiguo)
+    if (!navigator.mediaDevices?.getUserMedia) {
+      onStatus(window.isSecureContext === false ? 'insecure' : 'nomic-api');
       return;
+    }
+    // ¿Hay algún micrófono conectado? (se sabe aun sin permiso)
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      if (devices.length && !devices.some((d) => d.kind === 'audioinput')) {
+        onStatus('nomic');
+        return;
+      }
+    } catch {
+      /* no se pudo consultar: se intenta igual */
     }
     onStatus('requesting');
     try {
@@ -76,38 +125,95 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
         audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true },
       });
     } catch (err) {
-      onStatus(err?.name === 'NotAllowedError' ? 'denied' : 'error', err?.message);
+      const [status, detail] = micErrorStatus(err);
+      onStatus(status, detail);
       return;
     }
     active = true;
+    watchMic();
     const ctx = getAudioContext();
-    if (ctx) hiss = createHissDetector(ctx, micStream, () => enabled && onCommand('boost', 'hiss'), { isOutputBusy });
+    buildHiss();
     await buildFilter();
-    await createRecognizer();
-    listen();
+    if (Rec) {
+      await createRecognizer();
+      listen();
+    } else if (print) {
+      showListening(false); // solo huella de voz
+    } else {
+      active = false;
+      onStatus('unsupported');
+    }
+  }
+
+  function buildHiss() {
+    hiss?.stop();
+    hiss = null;
+    const ctx = getAudioContext();
+    if (!ctx || !micStream) return;
+    const opts = sensitivityOptions(sensitivity).hiss;
+    hiss = createHissDetector(ctx, micStream, () => enabled && onCommand('boost', 'hiss'), { isOutputBusy, ...opts });
   }
 
   /**
    * Segundo micrófono, ahora sí con reducción de ruido (y aislamiento de voz si el equipo lo
-   * ofrece), pasado por el filtro de voz. El soplido usa el micrófono sin reducción de ruido.
+   * ofrece) y sin ganancia automática (volumen estable). Alimenta al filtro de voz (que limpia lo
+   * que oye el reconocedor de Chrome) y a la huella de voz. El soplido usa el otro micrófono.
    */
   async function buildFilter() {
     filter?.stop();
     filter = null;
+    print?.stop();
+    print = null;
     recMic?.getTracks().forEach((t) => t.stop());
     recMic = null;
     const ctx = getAudioContext();
-    if (noiseLevel === 'off' || !ctx || trackOk === false) return;
+    if (!ctx) return;
     try {
       recMic = await navigator.mediaDevices.getUserMedia({
         // Sin ganancia automática: subía el volumen en los silencios y con eso la TV de fondo
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, voiceIsolation: true },
       });
-      filter = createVoiceFilter(ctx, recMic, noiseLevel);
-      filter.setVoiceLevel(voiceLevel);
     } catch {
-      filter = null; // sin filtro: el reconocedor escucha como antes
+      return; // sin segundo micrófono: el reconocedor escucha como antes
     }
+    const sens = sensitivityOptions(sensitivity);
+    if (noiseLevel !== 'off' && trackOk !== false) {
+      filter = createVoiceFilter(ctx, recMic, noiseLevel, { sensitivity: sens.sensitivity });
+      filter.setVoiceLevel(voiceLevel);
+    }
+    if (isVoicePrintSupported(ctx)) {
+      try {
+        print = await createVoicePrint(ctx, recMic, {
+          segment: sens.seg,
+          onCommand: (cmd) => emit(cmd, 'print'),
+          onSegment: (s) => segmentListeners.forEach((fn) => fn(s)),
+        });
+        print.setModel(printModel);
+        print.setVoiceDb(printVoiceDb);
+      } catch {
+        print = null; // navegador sin AudioWorklet: solo Chrome
+      }
+    }
+  }
+
+  /**
+   * Árbitro entre la huella de voz y Chrome: la primera que reconoce una orden la ejecuta al
+   * instante; si la otra reconoce la misma orden poco después, no se repite.
+   * Con la huella entrenada, lo que oye Chrome solo vale si alguien habló cerca del micrófono
+   * (así la TV o una película no mueven el avión).
+   */
+  function emit(cmd, source) {
+    if (!enabled) return;
+    const now = performance.now();
+    while (recent.length && now - recent[0].t > DEDUPE_MS) recent.shift();
+    if (source === 'voice' && printModel && print && !print.heardRecently(1500)) return;
+    const twin = recent.find((r) => !r.used && r.cmd === cmd && r.source !== source);
+    if (twin) {
+      twin.used = true; // era la misma orden dicha una vez
+      return;
+    }
+    recent.push({ cmd, source, t: now, used: false });
+    onCommand(cmd, source);
   }
 
   async function createRecognizer() {
@@ -136,12 +242,14 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
       const last = ev.results[ev.results.length - 1];
       if (last) onTranscript(parts[parts.length - 1], last.isFinal);
       if (!enabled) return;
-      for (const cmd of stream.pushSession(parts.join(' '))) onCommand(cmd, 'voice');
+      for (const cmd of stream.pushSession(parts.join(' '))) emit(cmd, 'voice');
     };
     rec.onerror = async (ev) => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
         active = false;
         onStatus('denied', ev.error);
+      } else if (ev.error === 'audio-capture') {
+        onStatus('busy'); // el reconocedor no pudo abrir el micrófono
       } else if (ev.error === 'network') {
         // El servicio de reconocimiento no responde (sin internet, o navegador sin servicio de voz:
         // navegador de VS Code, Edge, Brave, Opera...). Se intenta el modo en el dispositivo.
@@ -205,16 +313,62 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
         /* ya estaba escuchando */
       }
     }
-    if (!networkErrors) {
-      const mode = rec.processLocally ? 'local' : 'nube';
-      const cal = voiceLevel ? ' · voz calibrada' : '';
-      onStatus('listening', filtered ? `${mode} · filtro ${noiseLevel}${cal}` : mode);
+    if (!networkErrors) showListening(filtered);
+  }
+
+  function showListening(filtered) {
+    const mode = !rec ? 'solo huella' : rec.processLocally ? 'local' : 'nube';
+    const cal = voiceLevel ? ' · voz calibrada' : '';
+    const hp = print ? (printModel ? ' · huella activa' : ' · huella lista') : '';
+    onStatus('listening', `${filtered ? `${mode} · filtro ${noiseLevel}${cal}` : mode}${hp}`);
+  }
+
+  /**
+   * Vigila el micrófono mientras se juega: desconectado, permiso quitado o sin sonido
+   * (silenciado con un botón del equipo o del sistema).
+   */
+  function watchMic() {
+    const track = micStream?.getAudioTracks()[0];
+    if (!track) return;
+    track.addEventListener('ended', () => {
+      if (!active) return;
+      stop();
+      onStatus('lost');
+    });
+    try {
+      navigator.permissions?.query({ name: 'microphone' }).then((p) => {
+        p.onchange = () => {
+          if (p.state === 'denied' && active) {
+            stop();
+            onStatus('denied');
+          }
+        };
+      }, () => {});
+    } catch {
+      /* navegador sin Permissions API */
     }
+    let silentFor = 0;
+    let warned = false;
+    clearInterval(silenceTimer);
+    silenceTimer = setInterval(() => {
+      if (!active || !hiss) return;
+      // Un micrófono real siempre capta algo de ruido; cero absoluto = silenciado o roto
+      const dead = track.muted || hiss.level() < 0.00001;
+      silentFor = dead ? silentFor + 1 : 0;
+      if (silentFor >= 10 && !warned) {
+        warned = true;
+        onStatus('silent');
+      } else if (!dead && warned) {
+        warned = false;
+        showListening(rec && filter && trackOk);
+      }
+    }, 500);
   }
 
   function stop() {
     active = false;
     clearTimeout(restartTimer);
+    clearInterval(silenceTimer);
     try {
       rec?.stop();
     } catch {
@@ -224,6 +378,8 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     hiss = null;
     filter?.stop();
     filter = null;
+    print?.stop();
+    print = null;
     recMic?.getTracks().forEach((t) => t.stop());
     recMic = null;
     micStream?.getTracks().forEach((t) => t.stop());
@@ -236,10 +392,45 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     stop,
     isActive: () => active,
     micLevel: () => hiss?.level() ?? 0,
+    /** Ruido de fondo y pico de voz recientes (barras de diagnóstico de la prueba de voz). */
+    micLevels: () => filter?.levels() ?? hiss?.levels() ?? { floor: 0, peak: 0 },
     setEnabled(v) {
       enabled = v;
     },
     getNoiseFilter: () => noiseLevel,
+    getSensitivity: () => sensitivity,
+    /** Cambia la sensibilidad del micrófono (%); si ya escucha, se aplica al momento. */
+    async setSensitivity(pct) {
+      const v = Math.round(Number(pct));
+      if (!Number.isFinite(v)) return;
+      sensitivity = Math.max(SENSITIVITY.min, Math.min(SENSITIVITY.max, v));
+      prefs.set(SENS_KEY, String(sensitivity));
+      if (!active) return;
+      buildHiss();
+      await buildFilter();
+      try {
+        rec?.abort(); // al reanudarse, el reconocedor escucha el filtro nuevo
+      } catch {
+        /* nada */
+      }
+    },
+    /** ¿Está disponible la huella de voz en este navegador? */
+    hasVoicePrint: () => Boolean(print),
+    /** Diagnóstico: lo más que tardó la huella en procesar audio (ms) desde la última consulta. */
+    printMaxMs: () => print?.takeMaxMs() ?? 0,
+    /** Escucha cada palabra que detecta la huella (prueba de voz). Devuelve cómo dejar de escuchar. */
+    onSegment(fn) {
+      segmentListeners.add(fn);
+      return () => segmentListeners.delete(fn);
+    },
+    /** Huella del jugador para reconocer órdenes (null = desactivada) y volumen de su voz en dB. */
+    setVoiceModel(model, voiceDb = null) {
+      printModel = model;
+      printVoiceDb = voiceDb;
+      print?.setModel(model);
+      print?.setVoiceDb(voiceDb);
+      if (active && !networkErrors) showListening(Boolean(filter && trackOk));
+    },
     /**
      * Mide el volumen con que el jugador acaba de decir una orden reconocida. Con la mediana de
      * las últimas mediciones, el filtro deja de pasar voces lejanas (TV, película, otras personas).
@@ -272,6 +463,23 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
       stream = new CommandStream(matcher);
     },
   };
+}
+
+/**
+ * Traduce el error de getUserMedia a un estado que el jugador entienda.
+ * @returns {[string, string?]}
+ */
+export function micErrorStatus(err) {
+  const name = err?.name ?? '';
+  const msg = err?.message ?? '';
+  // Bloqueado por el sistema operativo (Windows: Privacidad → Micrófono), no por el sitio
+  if (name === 'NotAllowedError' && /system|sistema/i.test(msg)) return ['denied-system'];
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return ['denied'];
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') return ['nomic'];
+  // Otro programa lo está usando (Zoom, Meet, Discord…) o falló el controlador
+  if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') return ['busy'];
+  if (name === 'SecurityError') return ['insecure'];
+  return ['error', msg || name];
 }
 
 /** La alternativa con más órdenes reconocidas; a igualdad, la más probable (la primera). */

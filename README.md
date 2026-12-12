@@ -34,11 +34,20 @@ Jugar un arcade de acción **sin usar las manos durante la partida**. La voz no 
 | Di… | Y el avión… |
 | --- | --- |
 | **«izquierda»** / **«derecha»** | se mueve un carril (hay 9). Tras 1,5 s sin órdenes vuelve solo al centro. |
-| **«pium»** | dispara una ráfaga de 6 tiros en 1 s. Hay 3 cargas; al gastarlas se recargan en 2 s. |
-| **«bomba»** | lanza una bomba recta hacia arriba. Empiezas con 3 (el contador ×3 está sobre tus vidas). |
+| **«pium»**, **«disparar»** o **«fuego»** | dispara una ráfaga de 6 tiros en 1 s (las 3 palabras hacen lo mismo). Hay 3 cargas; al gastarlas se recargan en 2 s. |
+| **«bomba»** | lanza una bomba recta hacia arriba; su explosión cubre cerca de 3/4 del ancho de la pantalla. Empiezas con 3 (el contador ×3 está sobre tus vidas). |
 | **«pushhh»** (un soplido) | se impulsa hacia delante unos 2 s. |
 
 No hace falta pronunciar perfecto: basta con que se entiendan **al menos 3 letras** de la orden. El juego acepta **«pim»** o **«ium»** como «pium», **«omba»** o **«BOMMMBA»** gritado como «bomba», **«ushhh»** o **«fushh»** como «pushhh», y **«recha»** o **«isquierda»** para moverse. Antes de jugar hace una **prueba de voz** que aprende tu forma de decir cada orden.
+
+### Hasta 3 jugadores, cada uno con su voz
+
+- Al pulsar **Juego nuevo** el juego pregunta **¿Cuántos jugadores?** (1, 2 o 3). Cada jugador tiene su **nombre** editable y su **huella de voz**.
+- **La primera vez**, la prueba de voz pide decir cada orden **3 veces** (izquierda, derecha, pium, disparar, fuego y bomba, y un soplido) y aprende cómo suena **esa** persona. Cada palabra aprobada se confirma con un aviso grande en verde y un sonido.
+- **Las siguientes veces** basta con decir cada orden **una vez**: el juego reconoce al jugador y carga su voz.
+- Los jugadores y sus voces **se guardan en el navegador** y siguen ahí al cerrarlo. No se usan cookies, que viajarían al servidor en cada petición. Solo se guardan números que describen el sonido, **nunca el audio**.
+- Cada jugador puede **repetir la prueba de voz** cuando quiera, desde la lista de jugadores, desde la pausa o desde la propia prueba.
+- En **Ajustes** se elige la **sensibilidad del micrófono** (50–200 %), el **filtro de ruido** (TV, voces lejanas) y se pueden **borrar las voces guardadas**.
 
 ## Capturas
 
@@ -76,10 +85,14 @@ No hace falta pronunciar perfecto: basta con que se entiendan **al menos 3 letra
 
 ```mermaid
 flowchart LR
-  MIC[🎤 Micrófono] --> REC[Reconocimiento de voz<br>Web Speech API]
+  MIC[🎤 Micrófono] --> FILT[Filtro de voz<br>ruido y voces lejanas]
+  FILT --> REC[Reconocimiento de voz<br>Web Speech API]
+  MIC --> PRINT[Huella de voz del jugador<br>AudioWorklet + DTW, en el dispositivo]
   MIC --> HISS[Detector de soplido<br>Web Audio]
-  REC --> MATCH[Matcher tolerante<br>normaliza, distancia de edición,<br>alias aprendidos]
-  MATCH --> CMD{Órdenes}
+  REC --> MATCH[Matcher tolerante<br>normaliza, trozos de 3+ letras,<br>alias aprendidos]
+  MATCH --> ARB{Árbitro<br>sin duplicados}
+  PRINT --> ARB
+  ARB --> CMD{Órdenes}
   HISS --> CMD
   CMD --> SIM[Simulación<br>paso fijo 120 Hz]
   SIM --> RENDER[Canvas 2D]
@@ -88,6 +101,8 @@ flowchart LR
 ```
 
 - **Voz:** la Web Speech API del navegador convierte la voz en texto con resultados parciales, para reaccionar antes de que termines la frase. Un *matcher* propio normaliza gritos y letras alargadas, acepta variantes y errores de pronunciación, reconoce cada orden por trozos de 3 letras o más, une palabras que el reconocedor parte en dos («de recha» → derecha), elige entre varias transcripciones alternativas la que contiene órdenes, ignora palabras comunes («de», «que», «pues») y no cuenta dos veces la misma palabra. El soplido «pushhh» se detecta analizando el audio en tu propio dispositivo (amplificado y sin supresión de ruido, para que responda en ~0,13 s).
+- **Huella de voz:** un reconocedor propio que corre en el dispositivo, sin internet. Convierte el micrófono en un espectro de 20 bandas cada 10 ms (AudioWorklet), corta cada palabra por energía y la compara con las muestras del jugador mediante *Dynamic Time Warping*. Decide mientras todavía hablas (~0,2 s) y descarta lo que suena lejos o se parece al ruido de fondo medido al empezar la prueba, como la TV. Un árbitro junta lo que oyen la huella y el reconocedor del navegador para que una misma palabra no cuente dos veces.
+- **Diagnóstico del micrófono:** la prueba de voz muestra dos barras («Tu voz» y «Ruido») y mensajes guiados: sin permiso, sin micrófono, micrófono ocupado o desconectado, demasiado ruido, voz muy baja o saturada.
 - **Juego:** HTML, CSS y JavaScript puro con módulos ES, sin frameworks. Canvas 2D con simulación de paso fijo, separada del render, la voz, el audio y los datos.
 - **Liviano:** los aviones y el jefe espacial son **modelos 3D renderizados a sprites 2D** con Blender, y todo el arte se sirve en WebP. Todo el material gráfico pesa **≈1 MB**. La música y los efectos se **sintetizan en tiempo real**, así que no se descarga ningún archivo de audio. Un Service Worker guarda el juego en caché.
 
@@ -110,14 +125,14 @@ Requisitos: **Node.js 18+** y **Google Chrome**. No hay dependencias que instala
 
 ```bash
 node tools/serve.mjs        # abre http://localhost:8080 en Chrome
-node --test tests/          # 25 pruebas automáticas
+node --test tests/          # 65 pruebas automáticas
 ```
 
-- Pulsa **Juego nuevo**, elige avión, permite el micrófono y supera la prueba de voz.
+- Pulsa **Juego nuevo**, elige cuántos jugadores son, pulsa **Jugar** junto a tu nombre, elige avión, permite el micrófono y supera la prueba de voz.
 - **Teclado de prueba** (sin voz): ← → mover · Espacio pium · B bomba · ↑ pushhh · Esc pausa.
 - **Android:** conecta el teléfono por USB, ejecuta `adb reverse tcp:8080 tcp:8080` y abre `http://localhost:8080` en Chrome del teléfono.
 - **¿No te reconoce?** Abre `http://localhost:8080/diagnostico-voz.html`: muestra el nivel del micrófono, lo que oye el reconocedor y la orden detectada.
-- Parámetros de prueba: `?debug` (carriles y texto oído), `?demo` (juega solo), `?mision=2-1`, `?jefe`.
+- Parámetros de prueba: `?debug` (carriles y texto oído; en localhost, la consola del servidor muestra lo que oye y hace el juego), `?demo` (juega solo), `?mision=2-1`, `?jefe`.
 
 ## Estructura
 
@@ -126,18 +141,21 @@ index.html                 menú, ajustes, top 20, partida y resultados (marco 9
 src/main.js                orquesta pantallas, voz, simulación, render, HUD y audio
 src/config.js              valores del juego: carriles, armas, mundos, misiones, jefes, score
 src/game/                  simulación (paso fijo), render en Canvas y carga de imágenes
-src/voice/                 reconocimiento, matcher tolerante, detector de soplido, prueba de voz
+src/voice/                 reconocimiento, matcher tolerante, filtro de voz, huella de voz (kws-*),
+                           perfiles de jugador, detector de soplido, prueba de voz
 src/audio/                 motor de audio, efectos y música sintetizados
 src/hud/  src/data/        HUD en HTML y adaptador de puntuaciones
 legal/                     privacidad y micrófono, términos, cookies y almacenamiento
 tools/                     servidor local, render de sprites en Blender, conversión a WebP
 assets/                    sprites WebP que usa el juego · originales PNG en enemigos/, entorno/, HUD/, naves heroe/
-tests/                     pruebas de la simulación, el matcher de voz y el bloqueo de dominio
+tests/                     pruebas de la simulación, el matcher, la huella de voz, los jugadores,
+                           el diagnóstico del micrófono y el bloqueo de dominio
 ```
 
 ## Privacidad
 
-- El micrófono se usa **solo durante la partida** y la voz **no se graba ni se guarda**. En Chrome, el reconocimiento puede procesarse en servidores de Google.
+- El micrófono se usa **solo durante la partida** y la voz **no se graba ni se guarda**. En Chrome, el reconocimiento puede procesarse en servidores de Google; la huella de voz se calcula siempre en tu dispositivo.
+- La **huella de voz** de cada jugador son números que describen cómo suenan sus órdenes. No permiten reconstruir la voz, nunca salen del navegador y se borran desde Ajustes.
 - **Sin cookies**, sin publicidad y sin analítica. Un aviso permite **Aceptar** o **Rechazar** guardar puntuaciones, volúmenes y voz aprendida en el navegador; si rechazas, el juego funciona igual y no queda nada guardado. Detalles en [legal/](legal/).
 - **El repositorio no contiene credenciales, claves ni tokens** de AWS ni de ningún servicio.
 
