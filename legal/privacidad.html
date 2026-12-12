@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacidad y micrófono · Voz de Combate</title>
+  <link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<main>
+  <nav><a href="../index.html">← Volver al juego</a></nav>
+  <h1>Aviso de privacidad y uso del micrófono</h1>
+  <p class="meta">Última actualización: 11 de diciembre de 2026</p>
+
+  <p class="notice">Voz de Combate es un proyecto creado para la <b>Hackathon AWS desde Cero</b> organizada por
+    <b>Código Facilito</b>. Es un proyecto independiente de un participante: no es un producto oficial de
+    Código Facilito ni de Amazon Web Services.</p>
+
+  <h2>1. Responsable</h2>
+  <p>El equipo autor del proyecto, identificado en el repositorio público
+    <a href="https://github.com/alejandro-villa-dev/voz-de-combate">github.com/alejandro-villa-dev/voz-de-combate</a>.
+    Para dudas o solicitudes sobre tus datos, abre un <i>issue</i> en ese repositorio.</p>
+
+  <h2>2. Micrófono</h2>
+  <ul>
+    <li>El juego se controla con la voz. Pedimos permiso para usar el micrófono <b>solo cuando tú lo autorizas</b>
+      al empezar una partida, y lo apagamos al salir al menú.</li>
+    <li><b>No grabamos ni guardamos tu voz.</b> El audio se analiza en tiempo real para detectar las órdenes
+      «izquierda», «derecha», «pium», «bomba» y el sonido «pushhh».</li>
+    <li>Para convertir la voz en texto usamos el reconocimiento de voz de tu navegador (Web Speech API).
+      <b>En Google Chrome, ese reconocimiento puede procesarse en servidores de Google</b>, según las políticas
+      de Google. Si tu navegador ofrece reconocimiento en el propio dispositivo, el juego lo usa.</li>
+    <li>El sonido «pushhh» se detecta en tu dispositivo midiendo el volumen y el tono del audio; ese análisis
+      no sale de tu navegador.</li>
+    <li>Puedes retirar el permiso en cualquier momento desde el icono del candado de la barra de direcciones.
+      Sin micrófono, el juego no puede controlarse por voz.</li>
+  </ul>
+
+  <h2>3. Datos que se guardan</h2>
+  <p>En la versión actual, todo se guarda <b>solo en tu navegador</b> (almacenamiento local) y no se envía a ningún
+    servidor del proyecto:</p>
+  <ul>
+    <li>Volumen de música y de efectos.</li>
+    <li>Las 20 mejores puntuaciones: nombre de piloto que escribas (máx. 12 caracteres), puntuación, tiempo,
+      dificultad, avión y fecha.</li>
+    <li>Palabras aprendidas en la calibración de voz (si la usas) y si ya viste el aviso de almacenamiento.</li>
+  </ul>
+  <p>Detalle completo en <a href="cookies.html">Cookies y almacenamiento</a>. Puedes borrarlo todo desde los
+    ajustes de tu navegador (borrar datos del sitio).</p>
+
+  <h2>4. Ranking en línea (cuando esté disponible)</h2>
+  <p>Si se habilita el inicio de sesión y el ranking en línea en AWS, esta página se actualizará antes de activarlos.
+    Se guardaría únicamente lo necesario: identificador interno de la cuenta, nombre visible, correo verificado
+    (privado, nunca se muestra) y los resultados de tus partidas. Jugar como invitado seguirá siendo posible.</p>
+
+  <h2>5. Menores de edad</h2>
+  <p>Si eres menor de edad, usa el juego con permiso de tu madre, padre o tutor, sobre todo antes de autorizar el micrófono.</p>
+
+  <h2>6. Cambios</h2>
+  <p>Publicaremos cualquier cambio en esta página, indicando la fecha de actualización.</p>
+</main>
+</body>
+</html>

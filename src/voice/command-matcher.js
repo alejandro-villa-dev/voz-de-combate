@@ -107,6 +107,7 @@ export class CommandStream {
   constructor(matcher) {
     this.matcher = matcher;
     this.consumed = new Map(); // índice del resultado → nº de palabras ya procesadas
+    this.finalText = new Map(); // índice → texto final ya contado
   }
 
   /**
@@ -118,6 +119,14 @@ export class CommandStream {
   push(resultIndex, transcript, isFinal) {
     const words = normalize(transcript).split(' ').filter(Boolean);
     let done = this.consumed.get(resultIndex) ?? 0;
+    if (done === Infinity) {
+      // Android a veces reenvía la misma frase final: se ignora.
+      if (words.join(' ') === this.finalText.get(resultIndex)) return [];
+      // Si reutiliza un índice ya cerrado con otro texto, es una frase nueva.
+      done = 0;
+    }
+    // Si el texto se acortó (el reconocedor corrigió la frase), no se re-procesa lo ya contado.
+    if (done > words.length) done = words.length;
     const out = [];
     for (let i = done; i < words.length; i++) {
       const isLast = i === words.length - 1;
@@ -132,11 +141,15 @@ export class CommandStream {
       }
     }
     this.consumed.set(resultIndex, done);
-    if (isFinal) this.consumed.set(resultIndex, Infinity);
+    if (isFinal) {
+      this.consumed.set(resultIndex, Infinity);
+      this.finalText.set(resultIndex, words.join(' '));
+    }
     return out;
   }
 
   reset() {
     this.consumed.clear();
+    this.finalText.clear();
   }
 }

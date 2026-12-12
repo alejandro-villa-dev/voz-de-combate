@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f1a">
+  <meta name="description" content="Voz de Combate: shooter arcade vertical que se juega con la voz. Proyecto para la Hackathon AWS desde Cero de Código Facilito.">
+  <title>Voz de Combate</title>
+  <link rel="preload" href="assets/hud/panel-hud.webp" as="image">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main id="frame" class="frame">
+
+    <!-- MENÚ PRINCIPAL -->
+    <section class="screen screen--menu" data-screen="menu">
+      <h1 class="logo">VOZ DE<br><span>COMBATE</span></h1>
+      <p class="tagline">El arcade que se pilotea con la voz</p>
+      <nav class="menu">
+        <button class="btn btn--primary" data-action="new-game">Juego nuevo</button>
+        <div class="difficulty" role="radiogroup" aria-label="Dificultad">
+          <button class="chip is-selected" role="radio" aria-checked="true" data-difficulty="normal">Normal</button>
+          <button class="chip" role="radio" aria-checked="false" data-difficulty="dificil">Difícil</button>
+        </div>
+        <button class="btn" data-action="scores">Mejores puntuaciones</button>
+        <button class="btn" data-action="settings">Ajustes</button>
+      </nav>
+      <p class="voice-help">Di <b>«izquierda»</b>, <b>«derecha»</b>, <b>«pium»</b>, <b>«bomba»</b> o sopla <b>«pushhh»</b></p>
+      <footer class="credits">
+        <p>Proyecto para la <b>Hackathon AWS desde Cero</b> de <b>Código Facilito</b> (diciembre 2026).</p>
+        <p class="small">Proyecto independiente de participante: no es un producto oficial de Código Facilito ni de Amazon Web Services.</p>
+        <p class="small legal-links">
+          <a href="legal/privacidad.html">Privacidad y micrófono</a> ·
+          <a href="legal/terminos.html">Términos</a> ·
+          <a href="legal/cookies.html">Cookies y almacenamiento</a>
+        </p>
+      </footer>
+    </section>
+
+    <!-- SELECCIÓN DE AVIÓN -->
+    <section class="screen screen--planes" data-screen="planes" hidden>
+      <h2>Elige tu avión</h2>
+      <div class="planes" data-planes></div>
+      <button class="btn" data-action="menu">Volver</button>
+    </section>
+
+    <!-- PRUEBA DE VOZ (antes de cada partida) -->
+    <section class="screen screen--voicecheck" data-screen="voicecheck" hidden>
+      <h2>Prueba de voz</h2>
+      <p class="small">Di cada orden cuando se ilumine. Si te entiendo, despegamos.</p>
+      <ol class="check-list" data-check="list"></ol>
+      <p class="check-prompt" data-check="prompt"></p>
+      <div class="check-meter" aria-hidden="true"><i data-check="meter"></i></div>
+      <p class="check-heard" data-check="heard" aria-live="polite"></p>
+      <p class="small" data-check-status></p>
+      <button class="btn" data-action="check-restart">Reiniciar prueba</button>
+      <button class="btn btn--link" data-action="check-skip">Omitir y jugar con teclado</button>
+      <button class="btn" data-action="quit">Volver al menú</button>
+    </section>
+
+    <!-- AJUSTES -->
+    <section class="screen screen--settings" data-screen="settings" hidden>
+      <h2>Ajustes</h2>
+      <label class="slider">
+        <span>Sonido</span>
+        <input type="range" min="0" max="100" step="1" data-volume="sfx">
+        <output data-volume-out="sfx"></output>
+      </label>
+      <label class="slider">
+        <span>Música</span>
+        <input type="range" min="0" max="100" step="1" data-volume="music">
+        <output data-volume-out="music"></output>
+      </label>
+      <button class="btn" data-action="menu">Volver</button>
+    </section>
+
+    <!-- MEJORES PUNTUACIONES -->
+    <section class="screen screen--scores" data-screen="scores" hidden>
+      <h2>Mejores 20</h2>
+      <div class="scores-wrap">
+        <table class="scores">
+          <thead><tr><th>#</th><th>Piloto</th><th>Score</th><th>Tiempo</th><th>Dif.</th></tr></thead>
+          <tbody data-scores></tbody>
+        </table>
+        <p class="empty" data-scores-empty hidden>Todavía no hay puntuaciones. ¡Sé el primero!</p>
+      </div>
+      <p class="small">Guardadas en este navegador. El ranking en línea llegará con AWS.</p>
+      <button class="btn" data-action="menu">Volver</button>
+    </section>
+
+    <!-- PARTIDA -->
+    <section class="screen screen--game" data-screen="game" hidden>
+      <canvas class="playfield" data-canvas></canvas>
+      <div class="mic-status" data-mic-status>Micrófono apagado</div>
+      <div class="last-command" data-last-command aria-live="polite"></div>
+      <div class="heard" data-heard hidden></div>
+      <button class="pause-btn" data-action="pause" aria-label="Pausa">❚❚</button>
+
+      <div class="hud" data-hud-root>
+        <img class="hud__panel" src="assets/hud/panel-hud.webp" alt="" width="1080" height="145">
+        <div class="hud__bay hud__bay--lives">
+          <img data-hud="lives-icon" alt="Vidas" src="assets/sprites/heroes/avion-azul/level.webp">
+          <span data-hud="lives">×3</span>
+        </div>
+        <div class="hud__bay hud__bay--time">
+          <span class="hud__label">TIEMPO</span>
+          <span class="hud__value" data-hud="time">00:00</span>
+        </div>
+        <div class="hud__bay hud__bay--score">
+          <span class="hud__label">SCORE</span>
+          <span class="hud__value" data-hud="score">000000</span>
+        </div>
+        <div class="hud__pium" data-hud="pium">
+          <img class="pium pium--gray" src="assets/hud/pium-comic.webp" alt="Medidor PIUM">
+          <img class="pium pium--color" data-hud="pium-color" src="assets/hud/pium-comic.webp" alt="">
+          <span class="pium__cuts" aria-hidden="true"></span>
+          <span class="pium__lock" data-hud="pium-lock" hidden>🔒</span>
+        </div>
+      </div>
+
+      <!-- Pausa -->
+      <div class="overlay" data-overlay="pause" hidden>
+        <h2>Pausa</h2>
+        <button class="btn btn--primary" data-action="resume">Continuar</button>
+        <button class="btn" data-action="quit">Salir al menú</button>
+      </div>
+
+      <!-- Resultados -->
+      <div class="overlay" data-overlay="results" hidden>
+        <h2 data-result-title>¡Misión cumplida!</h2>
+        <p class="result-score">Score <b data-result-score>0</b></p>
+        <p class="small" data-result-time></p>
+        <form class="save-score" data-save-form hidden>
+          <label>¡Entraste al top 20! Tu nombre:
+            <input name="name" maxlength="12" autocomplete="nickname" required>
+          </label>
+          <button class="btn btn--primary" type="submit">Guardar</button>
+        </form>
+        <button class="btn btn--primary" data-action="replay">Jugar de nuevo</button>
+        <button class="btn" data-action="scores">Mejores puntuaciones</button>
+        <button class="btn" data-action="quit">Menú principal</button>
+      </div>
+    </section>
+
+    <!-- Permiso de micrófono -->
+    <div class="modal" data-modal="mic" hidden>
+      <div class="modal__box">
+        <h2>🎤 Micrófono</h2>
+        <p>Voz de Combate se juega con la voz. Necesitamos tu permiso para usar el micrófono <b>solo durante la partida</b>.</p>
+        <p class="small">El navegador convierte tu voz en texto para detectar las órdenes; en Chrome ese proceso puede hacerse en servidores de Google. No grabamos ni guardamos tu voz. <a href="legal/privacidad.html">Más información</a>.</p>
+        <button class="btn btn--primary" data-action="mic-allow">Permitir y jugar</button>
+        <button class="btn" data-action="mic-cancel">Cancelar</button>
+        <p class="small kbd-hint">Prueba sin voz: ← → mover · Espacio pium · B bomba · ↑ pushhh</p>
+      </div>
+    </div>
+
+    <!-- Aviso de almacenamiento -->
+    <div class="storage-notice" data-storage-notice hidden>
+      <p>Este juego <b>no usa cookies</b>. Guarda en tu navegador tus volúmenes, puntuaciones y ajustes de voz. <a href="legal/cookies.html">Detalles</a></p>
+      <button class="btn btn--small" data-action="storage-ok">Entendido</button>
+    </div>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

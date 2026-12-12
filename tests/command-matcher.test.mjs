@@ -49,3 +49,13 @@ test('los parciales no cuentan dos veces la misma palabra', () => {
   assert.deepEqual(s.push(0, 'izquierda pium', true), []);
   assert.deepEqual(s.push(1, 'derecha derecha', true), ['right', 'right']);
 });
+
+test('un índice reutilizado tras un final es una frase nueva (Android)', () => {
+  const s = new CommandStream(m);
+  assert.deepEqual(s.push(0, 'izquierda', true), ['left']);
+  assert.deepEqual(s.push(0, 'derecha', true), ['right']);
+  assert.deepEqual(s.push(0, 'piu', false), ['fire']);
+  assert.deepEqual(s.push(0, 'pium', true), []);
+  assert.deepEqual(s.push(0, 'BOMMMBA', true), ['bomb']);
+  assert.deepEqual(s.push(0, 'BOMMMBA', true), [], 'reenvío duplicado de Android: no cuenta dos veces');
+});

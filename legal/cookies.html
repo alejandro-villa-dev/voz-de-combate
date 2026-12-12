@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cookies y almacenamiento · Voz de Combate</title>
+  <link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<main>
+  <nav><a href="../index.html">← Volver al juego</a></nav>
+  <h1>Cookies, almacenamiento y permisos</h1>
+  <p class="meta">Última actualización: 11 de diciembre de 2026 · Proyecto para la Hackathon AWS desde Cero de Código Facilito</p>
+
+  <h2>Cookies</h2>
+  <p><b>Voz de Combate no usa cookies</b>, ni propias ni de terceros, y no incluye publicidad ni herramientas de
+    analítica o rastreo.</p>
+
+  <h2>Almacenamiento local del navegador</h2>
+  <p>Para funcionar, el juego guarda algunos datos <b>solo en tu dispositivo</b> (<code>localStorage</code>).
+    No se envían a ningún servidor del proyecto.</p>
+  <table>
+    <thead><tr><th>Clave</th><th>Para qué sirve</th><th>Duración</th></tr></thead>
+    <tbody>
+      <tr><td><code>vdc.volumes</code></td><td>Volumen de música y de efectos</td><td>Hasta que borres los datos del sitio</td></tr>
+      <tr><td><code>vdc.scores</code></td><td>Tus 20 mejores puntuaciones (nombre de piloto, score, tiempo, dificultad, avión, fecha)</td><td>Hasta que borres los datos del sitio</td></tr>
+      <tr><td><code>vdc.voiceAliases</code></td><td>Palabras aprendidas en la calibración de voz</td><td>Hasta que borres los datos del sitio</td></tr>
+      <tr><td><code>vdc.storageNotice</code></td><td>Recordar que ya viste este aviso</td><td>Hasta que borres los datos del sitio</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Caché sin conexión</h2>
+  <p>Un <i>Service Worker</i> guarda en la caché de tu navegador el código y las imágenes del juego. Así carga más rápido
+    y gasta menos datos móviles en las siguientes visitas. No contiene datos personales.</p>
+
+  <h2>Permisos</h2>
+  <table>
+    <thead><tr><th>Permiso</th><th>Cuándo se pide</th><th>Uso</th></tr></thead>
+    <tbody>
+      <tr><td>Micrófono</td><td>Al pulsar «Permitir y jugar»</td><td>Detectar las órdenes de voz durante la partida. No se graba ni se guarda.
+        Ver el <a href="privacidad.html">Aviso de privacidad</a>.</td></tr>
+    </tbody>
+  </table>
+  <p>No pedimos ubicación, cámara, notificaciones ni contactos.</p>
+
+  <h2>Cómo borrar los datos</h2>
+  <p>En Chrome: icono del candado junto a la dirección → <i>Configuración del sitio</i> → <i>Borrar datos</i>.
+    Desde ahí también puedes revocar el permiso del micrófono.</p>
+</main>
+</body>
+</html>

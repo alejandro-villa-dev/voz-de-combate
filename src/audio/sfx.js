@@ -63,6 +63,12 @@ const SFX = {
     tone(ctx, out, { type: 'sine', freq: 90, freqEnd: 35, start: t, dur: 0.5, vol: 0.5 });
   },
 
+  /** El avión del jugador recibe un disparo (sin perder la vida todavía). */
+  playerHit(ctx, out, t) {
+    tone(ctx, out, { type: 'square', freq: 330, freqEnd: 180, start: t, dur: 0.12, vol: 0.2 });
+    noise(ctx, out, { start: t, dur: 0.1, vol: 0.3, filter: 'bandpass', freq: 1500, q: 2 });
+  },
+
   /** El jugador pierde una vida. */
   lifeLost(ctx, out, t) {
     noise(ctx, out, { start: t, dur: 0.8, vol: 0.5, freq: 900, freqEnd: 80 });

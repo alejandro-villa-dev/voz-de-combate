@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagnóstico de voz · Voz de Combate</title>
+  <link rel="stylesheet" href="legal/legal.css">
+  <style>
+    .meter { height: 14px; background: #1b2340; border-radius: 7px; overflow: hidden; }
+    .meter i { display: block; height: 100%; width: 0; background: #4dff88; transition: width 0.05s; }
+    #log { background: #05070d; border: 1px solid #2a3350; padding: 8px; height: 260px; overflow-y: auto; font: 13px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+    #cmd { font-size: 2rem; font-weight: 900; color: #ffd34d; min-height: 2.4rem; }
+    button, select { font: inherit; padding: 8px 14px; border-radius: 6px; }
+    .ok { color: #4dff88; } .bad { color: #ff5a3c; }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="index.html">← Volver al juego</a></nav>
+  <h1>Diagnóstico de voz</h1>
+  <p>Pulsa <b>Empezar</b> y di «izquierda», «derecha», «pium», «bomba». Si algo falla, copia el registro.</p>
+  <ul id="checks"></ul>
+  <p><label>Micrófono: <select id="device"><option value="">Predeterminado</option></select></label></p>
+  <p><button id="start">Empezar</button> <button id="stop">Detener</button> <button id="copy">Copiar registro</button></p>
+  <p>Nivel del micrófono</p>
+  <div class="meter"><i id="level"></i></div>
+  <p>Orden detectada:</p>
+  <div id="cmd"></div>
+  <p>Texto oído: <span id="heard"></span></p>
+  <div id="log"></div>
+</main>
+<script type="module">
+  import { CommandMatcher, CommandStream } from './src/voice/command-matcher.js';
+  import { loadPersonalAliases } from './src/voice/voice-input.js';
+
+  const $ = (id) => document.getElementById(id);
+  const t0 = performance.now();
+  window.__log = [];
+  function log(msg, cls = '') {
+    const line = `${((performance.now() - t0) / 1000).toFixed(2)}s  ${msg}`;
+    window.__log.push(line);
+    const div = document.createElement('div');
+    div.textContent = line;
+    if (cls) div.className = cls;
+    $('log').append(div);
+    $('log').scrollTop = 1e9;
+  }
+  function check(ok, text) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="${ok ? 'ok' : 'bad'}">${ok ? '✔' : '✘'}</span> ${text}`;
+    $('checks').append(li);
+    window.__log.push(`${ok ? 'OK' : 'FALLA'}: ${text}`);
+  }
+
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const ua = navigator.userAgent;
+  const brand = (navigator.userAgentData?.brands || []).map((b) => b.brand).join(', ');
+  check(window.isSecureContext, `Origen seguro (${location.origin})`);
+  check(Boolean(Rec), 'El navegador tiene reconocimiento de voz (Web Speech API)');
+  check(/Google Chrome/.test(brand) || (!brand && /Chrome\//.test(ua) && !/Edg\/|OPR\//.test(ua)), `Navegador: ${brand || ua}`);
+  check(navigator.onLine, 'Conexión a internet');
+
+  const matcher = new CommandMatcher(loadPersonalAliases());
+  let rec, stream, ctx, raf, running = false;
+
+  async function listDevices() {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+    const sel = $('device');
+    sel.length = 1;
+    for (const d of devs) sel.add(new Option(d.label || `Micrófono ${sel.length}`, d.deviceId));
+    log(`Micrófonos: ${devs.map((d) => d.label || '(sin nombre)').join(' | ')}`);
+  }
+
+  async function start() {
+    if (running) return;
+    running = true;
+    try {
+      const deviceId = $('device').value;
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      const track = stream.getAudioTracks()[0];
+      log(`Micrófono abierto: ${track.label}`, 'ok');
+      await listDevices();
+      ctx = new AudioContext();
+      const an = ctx.createAnalyser();
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Float32Array(an.fftSize);
+      let peak = 0;
+      const loop = () => {
+        an.getFloatTimeDomainData(buf);
+        let rms = 0;
+        for (const v of buf) rms += v * v;
+        rms = Math.sqrt(rms / buf.length);
+        peak = Math.max(peak * 0.95, rms);
+        $('level').style.width = `${Math.min(100, rms * 600)}%`;
+        raf = requestAnimationFrame(loop);
+      };
+      loop();
+      setTimeout(() => log(`Nivel máximo reciente del micrófono: ${peak.toFixed(3)} ${peak < 0.01 ? '(¡muy bajo! ¿micrófono equivocado o silenciado?)' : ''}`, peak < 0.01 ? 'bad' : 'ok'), 4000);
+    } catch (e) {
+      log(`No se pudo abrir el micrófono: ${e.name} ${e.message}`, 'bad');
+      running = false;
+      return;
+    }
+    if (!Rec) return log('Sin Web Speech API', 'bad');
+    rec = new Rec();
+    rec.lang = 'es-MX';
+    rec.continuous = true;
+    rec.interimResults = true;
+    try {
+      if (typeof Rec.available === 'function') {
+        const a = await Rec.available({ langs: ['es-MX'], processLocally: true });
+        log(`Reconocimiento en el dispositivo: ${a}`);
+      }
+    } catch (e) {
+      log(`available(): ${e.message}`);
+    }
+    const s = new CommandStream(matcher);
+    for (const ev of ['start', 'audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend', 'nomatch']) {
+      rec.addEventListener(ev, () => log(`evento: ${ev}`));
+    }
+    rec.onresult = (ev) => {
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const r = ev.results[i];
+        $('heard').textContent = r[0].transcript;
+        log(`${r.isFinal ? 'FINAL' : 'parcial'} [${i}]: "${r[0].transcript}" (confianza ${r[0].confidence.toFixed(2)})`);
+        for (const c of s.push(i, r[0].transcript, r.isFinal)) {
+          $('cmd').textContent = c.toUpperCase();
+          log(`→ ORDEN: ${c}`, 'ok');
+        }
+      }
+    };
+    rec.onerror = (ev) => log(`ERROR del reconocedor: ${ev.error} ${ev.message || ''}`, 'bad');
+    rec.onend = () => {
+      log('evento: end');
+      if (running) setTimeout(() => { try { s.reset(); rec.start(); } catch {} }, 250);
+    };
+    rec.start();
+    log('Reconocedor iniciado (es-MX)');
+  }
+
+  function stop() {
+    running = false;
+    try { rec?.stop(); } catch {}
+    stream?.getTracks().forEach((t) => t.stop());
+    cancelAnimationFrame(raf);
+    ctx?.close();
+    log('Detenido');
+  }
+
+  $('start').onclick = start;
+  $('stop').onclick = stop;
+  $('copy').onclick = () => navigator.clipboard.writeText(window.__log.join('\n'));
+  window.__start = start;
+</script>
+</body>
+</html>
