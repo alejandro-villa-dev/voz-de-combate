@@ -1,0 +1,36 @@
+# Cabeceras de seguridad de AWS Amplify Hosting (se aplican con: aws amplify update-app --custom-headers)
+# - CSP: solo scripts, estilos e imágenes del propio juego; nada de otros dominios ni código incrustado.
+#   style-src permite estilos en línea (la página 404 y el aviso de dominio no oficial los usan).
+# - El juego no se puede incrustar en otras páginas (frame-ancestors / X-Frame-Options).
+# - El micrófono solo lo puede pedir el propio juego; cámara, ubicación y pagos, nadie.
+customHeaders:
+  - pattern: '**'
+    headers:
+      - key: 'Content-Security-Policy'
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+      - key: 'Strict-Transport-Security'
+        value: 'max-age=31536000; includeSubDomains'
+      - key: 'X-Content-Type-Options'
+        value: 'nosniff'
+      - key: 'X-Frame-Options'
+        value: 'DENY'
+      - key: 'Referrer-Policy'
+        value: 'strict-origin-when-cross-origin'
+      - key: 'Permissions-Policy'
+        value: 'microphone=(self), camera=(), geolocation=(), payment=(), usb=(), interest-cohort=()'
+      - key: 'Cross-Origin-Opener-Policy'
+        value: 'same-origin'
+  # Código y páginas: siempre la última versión (el Service Worker guarda la copia sin conexión)
+  - pattern: '**/*.{html,js,css,webmanifest}'
+    headers:
+      - key: 'Cache-Control'
+        value: 'public, max-age=0, must-revalidate'
+  - pattern: 'sw.js'
+    headers:
+      - key: 'Cache-Control'
+        value: 'no-cache'
+  # Imágenes: no cambian entre versiones (si cambian, se sube la versión del Service Worker)
+  - pattern: 'assets/**'
+    headers:
+      - key: 'Cache-Control'
+        value: 'public, max-age=86400'

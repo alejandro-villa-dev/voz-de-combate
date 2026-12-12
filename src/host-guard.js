@@ -2,18 +2,16 @@
 // En cualquier otro dominio (GitHub Pages, copias, espejos) muestra un aviso y no arranca.
 
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
-// Dominios de AWS donde se publica el juego (Amplify Hosting y CloudFront)
-const AWS_SUFFIXES = ['.amplifyapp.com', '.cloudfront.net'];
-// Si se usa un dominio propio en AWS, añadirlo aquí
-const CUSTOM_DOMAINS = [];
+// Alojamiento oficial en AWS Amplify Hosting (dirección exacta: otras copias en Amplify o
+// CloudFront tampoco arrancan). Si se agrega un dominio propio en AWS, añadirlo aquí.
+const OFFICIAL_HOSTS = ['main.d2o7sezz9dnx0z.amplifyapp.com'];
 
 export function isAllowedHost(hostname = location.hostname) {
   const h = hostname.toLowerCase();
   if (LOCAL.includes(h)) return true;
   // Red local para probar en Android durante el desarrollo (192.168.x.x / 10.x.x.x)
   if (/^(192\.168|10)\.\d+\.\d+(\.\d+)?$/.test(h)) return true;
-  if (CUSTOM_DOMAINS.includes(h)) return true;
-  return AWS_SUFFIXES.some((s) => h.endsWith(s));
+  return OFFICIAL_HOSTS.includes(h);
 }
 
 export function blockIfNotAllowed() {

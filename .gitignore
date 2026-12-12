@@ -62,3 +62,6 @@ desktop.ini
 .vscode/
 .idea/
 .claude/settings.local.json
+
+# --- Paquete de despliegue (tools/build-deploy.mjs) ---
+.deploy/

@@ -80,7 +80,8 @@ function renderVoices() {
     const days = Math.floor((Date.now() - p.lastUsed) / 86400000);
     const when = days <= 0 ? 'usada hoy' : days === 1 ? 'usada ayer' : `usada hace ${days} días`;
     const status = !hasVoice(p) ? 'sin voz entrenada' : p.lastUsed ? when : 'voz guardada';
-    li.innerHTML = `<span><b></b> · ${status}</span><button class="chip" data-voice-del="${p.id}">Borrar</button>`;
+    li.innerHTML = `<span><b></b> · ${status}</span><button class="chip">Borrar</button>`;
+    li.querySelector('button').dataset.voiceDel = p.id; // el id viene del almacenamiento: nunca dentro del HTML
     li.querySelector('b').textContent = p.name;
     ul.append(li);
   }
@@ -349,6 +350,7 @@ const voice = createVoiceInput({
     micEl.classList.toggle('is-on', status === 'listening');
     micEl.classList.toggle('is-off', status !== 'listening');
   },
+  onGate: (info) => debugLog(`  filtro de voz cercana: ${info}`),
   onTranscript: (text, isFinal) => {
     debugLog(`  chrome oyó «${text.trim()}»${isFinal ? ' [final]' : ''}`);
     if (voiceCheck.isRunning()) voiceCheck.onTranscript(text, isFinal);

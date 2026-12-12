@@ -71,6 +71,13 @@ const median = (a) => {
   return s.length ? s[Math.floor(s.length / 2)] : null;
 };
 
+/** Volumen de referencia de tu voz: el cuarto más suave de las muestras, menos 3 dB de margen. */
+export function quietPeak(peaks) {
+  if (!peaks.length) return null;
+  const s = [...peaks].sort((a, b) => a - b);
+  return s[Math.floor((s.length - 1) / 4)] - 3;
+}
+
 /** Ancho de barra (0–100 %) en escala de decibeles: −70 dB vacío, −10 dB lleno. */
 export function barPercent(rms) {
   return Math.max(0, Math.min(100, ((toDb(rms) + 70) / 60) * 100));
@@ -110,6 +117,28 @@ export function pickConsistent(cands, k = SAMPLES_PER_CMD, maxDist = CONSIST_MAX
   return best.set.map((f) => near.find((c) => c.feats === f));
 }
 
+export const MAX_TRIES = 6; // intentos por palabra antes de seguir sin huella (nunca se queda pegada)
+
+/**
+ * Muestras para aprender una palabra, cada vez más tolerante según los intentos: una voz real nunca
+ * suena idéntica dos veces (tono, volumen, ruido), así que exigir siempre lo mismo deja la prueba pegada.
+ *  - desde el 3.er intento: 3 muestras muy parecidas (o 2 si el reconocedor del navegador confirmó)
+ *  - desde el 4.º: 3 muestras algo menos parecidas
+ *  - desde el 5.º: 2 muestras parecidas, o 3 bastante distintas
+ * @returns {object[]|null} segmentos elegidos
+ */
+export function learnSet(usable, { tries, chromeOk = 0 }) {
+  const options = [() => pickConsistent(usable)];
+  if (chromeOk >= 1) options.push(() => pickConsistent(usable, 2));
+  if (tries >= 4) options.push(() => pickConsistent(usable, 3, CONSIST_MAX * 1.3));
+  if (tries >= 5) options.push(() => pickConsistent(usable, 2, CONSIST_MAX * 1.3), () => pickConsistent(usable, 3, CONSIST_MAX * 1.6));
+  for (const pick of options) {
+    const set = pick();
+    if (set) return set;
+  }
+  return null;
+}
+
 /**
  * @param {HTMLElement} root contenedor con los elementos [data-check=...]
  * @param {object} voice entrada de voz (createVoiceInput)
@@ -147,6 +176,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
   let samples = []; // {cmd, feats, peakDb} aceptadas (identificación y volumen de la voz)
   let cands = []; // palabras oídas en el paso actual que aún no se aceptaron
   let chromeOk = 0; // confirmaciones de Chrome en el paso actual
+  let tries = 0; // palabras oídas en el paso actual
   let lastSeg = null;
 
   const usePrint = () => voice.hasVoicePrint?.() ?? false;
@@ -213,6 +243,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     lastUnknown = null;
     cands = [];
     chromeOk = 0;
+    tries = 0;
     lastSeg = null;
     quietUntil = performance.now() + 1200;
     const next = step();
@@ -260,10 +291,13 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     }
     cands.push(s);
     if (cands.length > 6) cands.shift();
+    tries++;
     if (tryLearn()) return;
-    const n = Math.min(cands.length, SAMPLES_PER_CMD);
-    const who = mode === 'known' ? '' : mode === 'identify' && n === 1 ? 'No reconocí tu voz todavía. ' : '';
-    heard.textContent = `${who}Muestra ${n}/${SAMPLES_PER_CMD}: repite «${st.word}», siempre igual.`;
+    const who = mode === 'known' ? '' : mode === 'identify' && tries === 1 ? 'No reconocí tu voz todavía. ' : '';
+    heard.textContent =
+      tries < SAMPLES_PER_CMD
+        ? `${who}Muestra ${tries}/${SAMPLES_PER_CMD}: repite «${st.word}» como lo dices normalmente.`
+        : `Intento ${tries}: repite «${st.word}» con tu voz normal (${MAX_TRIES - tries} intentos más y seguimos).`;
   }
 
   /**
@@ -274,13 +308,19 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
   function tryLearn() {
     const st = step();
     const usable = cands.filter((c) => !c.wrong);
-    const set = pickConsistent(usable) ?? (chromeOk >= 1 ? pickConsistent(usable, 2) : null);
-    if (!set) return false;
-    const other = session.commands().length ? session.classify(set[0].feats).cmd : null;
-    if (other && other !== st.key) return false;
-    if (mode === 'identify') mode = 'train'; // no coincide con nadie: persona nueva
-    accept(set, `✔ Aprendí cómo dices «${st.word}»`, true);
-    return true;
+    const set = learnSet(usable, { tries, chromeOk });
+    const other = set && session.commands().length ? session.classify(set[0].feats).cmd : null;
+    if (set && (!other || other === st.key)) {
+      if (mode === 'identify') mode = 'train'; // no coincide con nadie: persona nueva
+      accept(set, `✔ Aprendí cómo dices «${st.word}»`, true);
+      return true;
+    }
+    if (tries >= MAX_TRIES) {
+      // Tu voz varió mucho en esta palabra: se sigue igual, y en la partida la reconoce el navegador
+      advance(`✔ Sigamos: «${st.word}» lo reconocerá el navegador (puedes repetir la prueba cuando quieras)`);
+      return true;
+    }
+    return false;
   }
 
   function finish() {
@@ -307,7 +347,9 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
       saveProfiles(profiles);
       profile.model.reject = rejects;
       // Volumen típico de la voz de hoy: lo que llegue mucho más bajo (TV, gente lejos) se ignora
-      voice.setVoiceModel?.(profile.model, median(samples.map((s) => s.peakDb)));
+      // Se calibra con las muestras más suaves (no la mediana): si en la prueba hablaste fuerte
+      // o repetiste mucho, en la partida tu voz normal igual pasa.
+      voice.setVoiceModel?.(profile.model, quietPeak(samples.map((s) => s.peakDb)));
       prompt.textContent = `¡Voz lista, ${profile.name}! Despegando…`;
     }
     setTimeout(() => onPassed({ profile }), 900);
@@ -326,6 +368,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
       samples = [];
       cands = [];
       chromeOk = 0;
+      tries = 0;
       known = null;
       profiles = loadProfiles();
       player = null;

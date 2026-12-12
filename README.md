@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  🎮 <b>Juega en:</b> <i>enlace de AWS pendiente de publicación</i>
+  🎮 <b>Juega en:</b> <a href="https://main.d2o7sezz9dnx0z.amplifyapp.com">main.d2o7sezz9dnx0z.amplifyapp.com</a> (AWS Amplify Hosting) · Chrome o Edge con micrófono
 </p>
 
 > Proyecto independiente de un participante de la hackathon. No es un producto oficial de Código Facilito ni de Amazon Web Services.
@@ -110,12 +110,33 @@ flowchart LR
 
 | Servicio | Para qué | Estado |
 | --- | --- | --- |
-| **AWS Amplify Hosting** | Publicar el juego por HTTPS (necesario para el micrófono) | Pendiente |
+| **AWS Amplify Hosting** | Publicar el juego por HTTPS (necesario para el micrófono), con página 404 y cabeceras de seguridad | ✅ Activo |
 | **Amazon Cognito** | Cuentas de jugador para el ranking en línea | Pendiente |
 | **Amazon API Gateway + AWS Lambda** | API del ranking con validación en el servidor | Pendiente |
 | **Amazon DynamoDB** | Guardar las puntuaciones | Pendiente |
 
 Mientras tanto, las puntuaciones se guardan en el navegador mediante un adaptador con la misma interfaz que usará la API de AWS ([src/data/scores-store.js](src/data/scores-store.js)).
+
+### Despliegue en AWS Amplify Hosting
+
+- **Qué se publica:** [tools/build-deploy.mjs](tools/build-deploy.mjs) arma un zip solo con lo que el juego sirve: HTML, CSS, JS, imágenes y páginas legales. Nunca incluye herramientas, documentos ni configuración.
+- **Cómo se sube:** con un despliegue manual de Amplify (`create-deployment` → subida del zip → `start-deployment`). No se conecta el repositorio de GitHub.
+- **Configuración aplicada:** está en [infra/amplify/](infra/amplify/).
+  - **Cabeceras de seguridad:**
+    - CSP estricta: solo scripts del propio juego, sin código incrustado ni de otros dominios;
+    - HTTPS obligatorio (HSTS);
+    - prohibido incrustar el juego en otras páginas;
+    - micrófono permitido solo para el propio juego;
+    - caché controlada.
+  - **Regla 404:** toda dirección inexistente lleva a [404.html](404.html).
+- **Bloqueo de dominio:** el juego arranca solo en su dirección oficial de Amplify y en localhost. Una copia en GitHub Pages, en otro Amplify o en CloudFront no arranca.
+
+```bash
+node tools/build-deploy.mjs                       # .deploy/voz-de-combate.zip
+aws amplify create-deployment --app-id <app> --branch-name main     # devuelve jobId y zipUploadUrl
+curl -X PUT -H "Content-Type: application/zip" --data-binary @.deploy/voz-de-combate.zip "<zipUploadUrl>"
+aws amplify start-deployment --app-id <app> --branch-name main --job-id <jobId>
+```
 
 ### Seguridad del ranking
 
@@ -136,7 +157,7 @@ El juego corre en el navegador, así que **ningún dato que llegue desde ahí se
   - Cada partida se abre en el servidor y su puntuación se acepta **una sola vez** y solo si el tiempo real transcurrido cuadra con el tiempo declarado.
   - **API Gateway** limita la cantidad de peticiones.
   - **DynamoDB** solo lo escribe la Lambda.
-- **Página 404:** cualquier dirección que no existe (`/login`, `/admin`…) muestra [404.html](404.html), sin repetir lo que se escribió. En Amplify se activa con la regla de redirección `/<*>` → `/404.html` (tipo *404 Rewrite*).
+- **Página 404:** cualquier dirección que no existe (`/login`, `/admin`…) muestra [404.html](404.html), sin repetir lo que se escribió.
 
 **El juego solo se ejecuta en localhost y en su alojamiento oficial en AWS.** Este repositorio es público para revisar el código, pero GitHub Pages está desactivado y el juego no arranca en otros dominios ([src/host-guard.js](src/host-guard.js)).
 
@@ -167,7 +188,8 @@ src/voice/                 reconocimiento, matcher tolerante, filtro de voz, hue
 src/audio/                 motor de audio, efectos y música sintetizados
 src/hud/  src/data/        HUD en HTML y adaptador de puntuaciones
 legal/                     privacidad y micrófono, términos, cookies y almacenamiento
-tools/                     servidor local, render de sprites en Blender, conversión a WebP
+tools/                     servidor local, paquete de despliegue, render de sprites en Blender, conversión a WebP
+infra/amplify/             cabeceras de seguridad y regla 404 de AWS Amplify Hosting
 assets/                    sprites WebP que usa el juego · originales PNG en enemigos/, entorno/, HUD/, naves heroe/
 tests/                     pruebas de la simulación, el matcher, la huella de voz, los jugadores,
                            el diagnóstico del micrófono y el bloqueo de dominio

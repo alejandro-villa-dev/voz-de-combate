@@ -16,7 +16,7 @@ import {
   cleanName,
   baseCmd,
 } from '../src/voice/voice-profiles.js';
-import { pickConsistent } from '../src/voice/voice-check.js';
+import { pickConsistent, learnSet, quietPeak } from '../src/voice/voice-check.js';
 
 // «Palabras» sintéticas: barridos de tono con su envolvente. `pitch` simula otra voz (más aguda).
 const SHAPES = {
@@ -200,4 +200,24 @@ test('disparar con 3 palabras: dos formas parecidas de disparar no se anulan ent
   assert.equal(baseCmd('fire.fuego'), 'fire');
   assert.equal(baseCmd('left'), 'left');
   assert.equal(m.classify(segmentOf(scene(word('left', { speed: 1.05 }))).feats).cmd, 'left');
+});
+
+test('prueba de voz: no se queda pegada si tu voz varía; tolera más con cada intento', () => {
+  // 3 repeticiones que varían bastante (como una voz real): la regla estricta no las acepta
+  const varied = [1, 1.1, 1.2].map((pitch) => segmentOf(scene(word('left', { pitch }))));
+  assert.equal(learnSet(varied, { tries: 3 }), null, 'al 3.er intento aún pide muestras más parecidas');
+  assert.equal(learnSet(varied, { tries: 4 })?.length, 3, 'al 4.º intento ya las acepta');
+  // Palabras que no se parecen en nada (ruidos sueltos) nunca se aprenden como orden
+  const noise = [1, 1.6, 2.4].map((pitch) => segmentOf(scene(word('left', { pitch }))));
+  assert.equal(learnSet(noise, { tries: 6 }), null);
+  // Con la confirmación del navegador bastan 2 parecidas
+  const two = [1, 1.05].map((pitch) => segmentOf(scene(word('fire', { pitch }))));
+  assert.equal(learnSet(two, { tries: 2, chromeOk: 1 })?.length, 2);
+});
+
+test('calibración: si en la prueba hablaste fuerte, tu voz normal en la partida igual pasa', () => {
+  // muestras de la prueba: varias gritadas (−8 dB) y algunas normales (−20 dB)
+  const ref = quietPeak([-8, -9, -20, -8, -21, -10, -19, -8]);
+  assert.ok(ref <= -21, `la referencia sale del cuarto más suave con margen (${ref})`);
+  assert.equal(quietPeak([]), null);
 });

@@ -72,8 +72,9 @@ export function isSpeechSupported() {
  * @param {(status:string, detail?:string)=>void} [o.onStatus] off|requesting|listening|denied|unsupported|error
  * @param {(text:string, isFinal:boolean)=>void} [o.onTranscript] texto oído (depuración y calibración)
  * @param {()=>AudioContext|null} [o.getAudioContext]
+ * @param {(info:string)=>void} [o.onGate] órdenes descartadas por el filtro de voz cercana (depuración)
  */
-export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, getAudioContext = () => null, isOutputBusy = () => false, lang = 'es-MX' }) {
+export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, onGate = () => {}, getAudioContext = () => null, isOutputBusy = () => false, lang = 'es-MX' }) {
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let matcher = new CommandMatcher(loadPersonalAliases());
   let stream = new CommandStream(matcher);
@@ -95,9 +96,14 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
   let print = null; // huella de voz en vivo
   let printModel = null; // huella del jugador (null = aún sin prueba de voz)
   let printVoiceDb = null;
+  let printVoiceDb0 = null; // calibración de la prueba (el umbral nunca baja más de MAX_RELAX_DB de ahí)
+  let gateDrops = []; // órdenes de Chrome descartadas hace poco (no se oyó tu voz cerca)
   const segmentListeners = new Set(); // la prueba de voz escucha cada palabra detectada
   const recent = []; // órdenes recientes de cada fuente (para no repetir la misma)
   const DEDUPE_MS = 2000; // Chrome a veces tarda hasta ~1,5 s en entregar una palabra
+  const QUIET_DB = -50; // fondo más bajo que esto: no hay TV ni ruido, no hace falta filtrar
+  const RELAX_DB = 4; // cuánto se baja el umbral cuando se pierden órdenes seguidas
+  const MAX_RELAX_DB = 12;
 
   async function start() {
     if (active) return;
@@ -202,11 +208,31 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
    * Con la huella entrenada, lo que oye Chrome solo vale si alguien habló cerca del micrófono
    * (así la TV o una película no mueven el avión).
    */
+  /**
+   * El navegador entendió una orden pero la huella no oyó tu voz cerca: ¿es la TV o hablas más bajo
+   * que en la prueba de voz? En silencio no hay nada que filtrar. Con ruido, si se pierden 2 órdenes
+   * en 8 s se baja el umbral de tu voz (hasta 12 dB) y se acepta: el juego se ajusta solo.
+   */
+  function passGate(now) {
+    if (print.noiseDb() < QUIET_DB) return true;
+    gateDrops = gateDrops.filter((t) => now - t < 8000);
+    gateDrops.push(now);
+    onGate('descartada');
+    if (gateDrops.length < 2 || printVoiceDb == null) return false;
+    const floor = printVoiceDb0 - MAX_RELAX_DB;
+    if (printVoiceDb <= floor) return false; // ya no se baja más: puede ser la TV
+    printVoiceDb = Math.max(floor, printVoiceDb - RELAX_DB);
+    print.setVoiceDb(printVoiceDb);
+    gateDrops = [];
+    onGate(`umbral de voz bajado a ${printVoiceDb.toFixed(0)} dB`);
+    return true;
+  }
+
   function emit(cmd, source) {
     if (!enabled) return;
     const now = performance.now();
     while (recent.length && now - recent[0].t > DEDUPE_MS) recent.shift();
-    if (source === 'voice' && printModel && print && !print.heardRecently(1500)) return;
+    if (source === 'voice' && printModel && print && !print.heardRecently(1500) && !passGate(now)) return;
     const twin = recent.find((r) => !r.used && r.cmd === cmd && r.source !== source);
     if (twin) {
       twin.used = true; // era la misma orden dicha una vez
@@ -427,6 +453,8 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     setVoiceModel(model, voiceDb = null) {
       printModel = model;
       printVoiceDb = voiceDb;
+      printVoiceDb0 = voiceDb;
+      gateDrops = [];
       print?.setModel(model);
       print?.setVoiceDb(voiceDb);
       if (active && !networkErrors) showListening(Boolean(filter && trackOk));
