@@ -12,6 +12,7 @@ import { createVoiceInput } from './voice/voice-input.js';
 import { createVoiceCheck, loadProfiles, saveProfiles } from './voice/voice-check.js';
 import { scoresStore } from './data/scores-store.js';
 import { getConsent, setConsent, prefs, requestPersistence } from './consent.js';
+import { log, cmdName } from './log.js';
 import { ensurePlayers, hasVoice, cleanName, PLAYER_COUNT_KEY, MAX_PROFILES } from './voice/voice-profiles.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -27,6 +28,7 @@ const DEBUG = TEST_PARAMS.has('debug');
 // Registro de lo que oye y hace el juego. En localhost se envía al servidor local de desarrollo
 // (tools/serve.mjs lo muestra en consola); nunca sale del equipo.
 function debugLog(msg) {
+  log.debug(msg.trim()); // siempre en la consola (nivel «Detallado»)
   if (DEBUG) (window.__vdcLog ??= []).push(`${(performance.now() / 1000).toFixed(2)}s ${msg}`);
 }
 if (DEBUG && ['localhost', '127.0.0.1'].includes(location.hostname)) {
@@ -349,6 +351,9 @@ const voice = createVoiceInput({
   },
   onStatus: (status, detail) => {
     if (status === 'network' && voice.hasVoicePrint?.()) status = 'network-print'; // el juego sigue con la huella
+    const msg = `Micrófono: ${MIC_TEXT[status] ?? status}${detail ? ` (${detail})` : ''}`;
+    if (status === 'listening' || status === 'requesting' || status === 'off' || status === 'installing') log.info(msg);
+    else log.warn(msg);
     const text = MIC_TEXT[status] + (status === 'listening' && DEBUG ? ` (${detail})` : status === 'error' && detail ? ` (${detail})` : '');
     micEl.textContent = text;
     checkStatusEl.textContent = status === 'listening' ? '' : text;
@@ -389,15 +394,25 @@ let lastCmdTimer = 0;
 function handleCommand(cmd) {
   if (state.inStory) {
     if (cmd === 'fire' || cmd === 'launch') endStory(); // «pium» o «despegar»
+    else log.info(`Orden «${cmdName(cmd)}» ignorada: en la historia solo sirven «despegar», «comienza» o «pium»`);
     return;
   }
   if (cmd === 'launch') return; // fuera de la historia «despegar» no hace nada
   if (!state.game || state.paused) {
+    log.info(`Orden «${cmdName(cmd)}» ignorada: ${state.paused ? 'el juego está en pausa' : 'no hay partida en curso'}`);
     debugLog(`  → ${cmd} ignorada (${state.paused ? 'juego en pausa' : 'sin partida'})`);
     return;
   }
+  if (state.game.status !== 'playing') log.info(`Orden «${cmdName(cmd)}» ignorada: la partida ya terminó`);
   const before = state.game.events.length;
   command(state.game, cmd);
+  {
+    const w = state.game.weapon;
+    const blocked = state.game.events.slice(before).includes('locked');
+    if (cmd === 'fire' && blocked) log.info(`Disparo no ejecutado: sin cargas, recargando (${w.meter.toFixed(1)}/3)`);
+    else if (cmd === 'bomb' && blocked) log.info('Bomba no ejecutada: no te quedan bombas');
+    else log.info(`Orden «${cmdName(cmd)}» ejecutada`);
+  }
   if (DEBUG) {
     const w = state.game.weapon;
     const blocked = state.game.events.slice(before).includes('locked');
@@ -708,6 +723,21 @@ async function decideConsent(value) {
   registerServiceWorker();
 }
 if (!getConsent() && !TEST_PARAMS.has('demo')) $('[data-consent]').hidden = false;
+// Qué puede usar este navegador (para entender fallos de voz en la consola)
+{
+  const brands = navigator.userAgentData?.brands?.map((b) => b.brand).filter((b) => !/Not.?A.?Brand/i.test(b)) ?? [];
+  log.info('Navegador:', {
+    navegador: brands.join(', ') || navigator.userAgent,
+    reconocimientoDeVoz: Boolean(window.SpeechRecognition || window.webkitSpeechRecognition),
+    huellaDeVoz: Boolean(window.AudioWorkletNode),
+    paginaSegura: window.isSecureContext,
+    almacenamiento: getConsent() ?? 'sin decidir',
+  });
+  if (brands.length && !brands.includes('Google Chrome')) {
+    log.warn('Este navegador no es Google Chrome: su reconocimiento de voz puede no funcionar (la huella de voz sí).');
+  }
+}
+
 show('menu');
 
 // Modo demo de pruebas (?demo): arranca directo y emite órdenes automáticas, sin micrófono.

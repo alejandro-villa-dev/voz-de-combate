@@ -16,6 +16,7 @@ export function isAllowedHost(hostname = location.hostname) {
 
 export function blockIfNotAllowed() {
   if (isAllowedHost()) return false;
+  console.warn(`[Voz de Combate] Dirección no oficial (${location.hostname}): el juego solo funciona en su alojamiento de AWS`);
   document.body.innerHTML = `
     <main style="max-width:520px;margin:15vh auto;padding:24px;text-align:center;color:#f5f1e3;font-family:system-ui,sans-serif">
       <h1 style="color:#ffd34d">Voz de Combate</h1>

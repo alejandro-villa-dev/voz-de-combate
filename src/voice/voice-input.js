@@ -5,6 +5,7 @@
 // Si el navegador ofrece reconocimiento en el dispositivo, se usa ese modo.
 
 import { prefs } from '../consent.js';
+import { log, cmdName } from '../log.js';
 import { CommandMatcher, CommandStream } from './command-matcher.js';
 import { createHissDetector, HISS_DEFAULTS } from './hiss-detector.js';
 import { SEG_DEFAULTS } from './kws-core.js';
@@ -110,6 +111,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     // Sin reconocedor del navegador (Firefox, Safari antiguos) igual se juega con la huella de voz
     // Sin getUserMedia: la página no está en https (o el navegador es muy antiguo)
     if (!navigator.mediaDevices?.getUserMedia) {
+      log.error('Micrófono: el navegador no permite usarlo aquí', { paginaSegura: window.isSecureContext, direccion: location.origin });
       onStatus(window.isSecureContext === false ? 'insecure' : 'nomic-api');
       return;
     }
@@ -117,6 +119,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
       if (devices.length && !devices.some((d) => d.kind === 'audioinput')) {
+        log.error('Micrófono: el equipo no tiene ningún micrófono conectado o habilitado');
         onStatus('nomic');
         return;
       }
@@ -132,9 +135,11 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
       });
     } catch (err) {
       const [status, detail] = micErrorStatus(err);
+      log.error(`Micrófono: no se pudo abrir (${err?.name}: ${err?.message}) → ${status}`);
       onStatus(status, detail);
       return;
     }
+    log.info('Micrófono abierto:', micStream.getAudioTracks()[0]?.label || '(sin nombre)');
     active = true;
     watchMic();
     const ctx = getAudioContext();
@@ -179,7 +184,8 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
         // Sin ganancia automática: subía el volumen en los silencios y con eso la TV de fondo
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, voiceIsolation: true },
       });
-    } catch {
+    } catch (err) {
+      log.warn(`Micrófono filtrado no disponible (${err?.name}): sin filtro de ruido ni huella de voz`);
       return; // sin segundo micrófono: el reconocedor escucha como antes
     }
     const sens = sensitivityOptions(sensitivity);
@@ -196,7 +202,8 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
         });
         print.setModel(printModel);
         print.setVoiceDb(printVoiceDb);
-      } catch {
+      } catch (err) {
+        log.warn('Huella de voz no disponible en este navegador:', err?.message ?? err);
         print = null; // navegador sin AudioWorklet: solo Chrome
       }
     }
@@ -213,11 +220,12 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
    * que en la prueba de voz? En silencio no hay nada que filtrar. Con ruido, si se pierden 2 órdenes
    * en 8 s se baja el umbral de tu voz (hasta 12 dB) y se acepta: el juego se ajusta solo.
    */
-  function passGate(now) {
+  function passGate(now, cmd) {
     if (print.noiseDb() < QUIET_DB) return true;
     gateDrops = gateDrops.filter((t) => now - t < 8000);
     gateDrops.push(now);
     onGate('descartada');
+    log.info(`Orden «${cmdName(cmd)}» descartada: el navegador la entendió, pero no se oyó tu voz cerca del micrófono (fondo ${print.noiseDb().toFixed(0)} dB, tu voz calibrada en ${printVoiceDb?.toFixed(0)} dB). Si se repite, el juego baja el umbral solo.`);
     if (gateDrops.length < 2 || printVoiceDb == null) return false;
     const floor = printVoiceDb0 - MAX_RELAX_DB;
     if (printVoiceDb <= floor) return false; // ya no se baja más: puede ser la TV
@@ -225,14 +233,18 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     print.setVoiceDb(printVoiceDb);
     gateDrops = [];
     onGate(`umbral de voz bajado a ${printVoiceDb.toFixed(0)} dB`);
+    log.info(`Se perdieron órdenes seguidas: umbral de tu voz bajado a ${printVoiceDb.toFixed(0)} dB`);
     return true;
   }
 
   function emit(cmd, source) {
-    if (!enabled) return;
+    if (!enabled) {
+      log.debug(`Orden «${cmdName(cmd)}» ignorada: el reconocimiento está en pausa`);
+      return;
+    }
     const now = performance.now();
     while (recent.length && now - recent[0].t > DEDUPE_MS) recent.shift();
-    if (source === 'voice' && printModel && print && !print.heardRecently(1500) && !passGate(now)) return;
+    if (source === 'voice' && printModel && print && !print.heardRecently(1500) && !passGate(now, cmd)) return;
     const twin = recent.find((r) => !r.used && r.cmd === cmd && r.source !== source);
     if (twin) {
       twin.used = true; // era la misma orden dicha una vez
@@ -268,9 +280,15 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
       const last = ev.results[ev.results.length - 1];
       if (last) onTranscript(parts[parts.length - 1], last.isFinal);
       if (!enabled) return;
+      if (last?.isFinal) {
+        const said = parts[parts.length - 1].trim();
+        if (said && !matcher.matchText(said).length) log.info(`Oí «${said}», pero no es ninguna orden`);
+      }
       for (const cmd of stream.pushSession(parts.join(' '))) emit(cmd, 'voice');
     };
     rec.onerror = async (ev) => {
+      if (['no-speech', 'aborted'].includes(ev.error)) log.debug(`Reconocedor del navegador: ${ev.error}`);
+      else log.warn(`Reconocedor del navegador: error «${ev.error}»${ev.message ? ` (${ev.message})` : ''}${ev.error === 'network' ? ' → el servicio de voz de Google no responde: usa Google Chrome (no Edge, Brave, Opera ni el navegador de VS Code) y revisa internet' : ''}`);
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
         active = false;
         onStatus('denied', ev.error);
@@ -358,6 +376,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     if (!track) return;
     track.addEventListener('ended', () => {
       if (!active) return;
+      log.error('Micrófono: se desconectó o el sistema lo cortó');
       stop();
       onStatus('lost');
     });
@@ -365,6 +384,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
       navigator.permissions?.query({ name: 'microphone' }).then((p) => {
         p.onchange = () => {
           if (p.state === 'denied' && active) {
+            log.error('Micrófono: se retiró el permiso del sitio');
             stop();
             onStatus('denied');
           }
@@ -383,6 +403,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
       silentFor = dead ? silentFor + 1 : 0;
       if (silentFor >= 10 && !warned) {
         warned = true;
+        log.warn('Micrófono: 5 s de silencio absoluto (¿silenciado en Windows o con un botón del micrófono?)');
         onStatus('silent');
       } else if (!dead && warned) {
         warned = false;

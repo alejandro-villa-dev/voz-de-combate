@@ -13,6 +13,7 @@
 // alias personal (acento, pronunciación).
 
 import { prefs } from '../consent.js';
+import { log, cmdName } from '../log.js';
 import { CommandMatcher, normalize } from './command-matcher.js';
 import { loadPersonalAliases, savePersonalAliases } from './voice-input.js';
 import { KeywordModel, dtw } from './kws-core.js';
@@ -237,6 +238,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
 
   function advance(note) {
     const done = step();
+    log.info(`Prueba de voz: «${done.word}» aprobada → ${note.replace(/^✔\s*/, '')}`);
     showOk(done);
     hooks.onStepOk?.(done);
     stepIdx++;
@@ -293,6 +295,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     if (cands.length > 6) cands.shift();
     tries++;
     if (tryLearn()) return;
+    if (tries >= SAMPLES_PER_CMD) log.info(`Prueba de voz: intento ${tries} de «${st.word}» sin aprobar (las muestras aún no se parecen lo suficiente)`);
     const who = mode === 'known' ? '' : mode === 'identify' && tries === 1 ? 'No reconocí tu voz todavía. ' : '';
     heard.textContent =
       tries < SAMPLES_PER_CMD
@@ -436,6 +439,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
         return;
       }
       if (cmd !== st.cmd) {
+        log.info(`Prueba de voz: se pedía «${st.word}» pero se entendió otra orden («${cmdName(cmd)}»)`);
         // La última palabra oída era otra orden: no sirve como muestra de este paso
         if (source === 'voice' && lastSeg && performance.now() - lastSeg.t < 2500) lastSeg.wrong = true;
         heard.textContent = `Eso sonó a «${CHECK_STEPS.find((s) => s.cmd === cmd)?.word}». ${st.hint}.`;
