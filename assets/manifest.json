@@ -1,0 +1,248 @@
+{
+  "explorador": {
+    "file": "assets/sprites/enemies/explorador.webp",
+    "width": 256,
+    "height": 217,
+    "bytes": 14208
+  },
+  "interceptor": {
+    "file": "assets/sprites/enemies/interceptor.webp",
+    "width": 194,
+    "height": 256,
+    "bytes": 13802
+  },
+  "jefe-escarabajo": {
+    "file": "assets/sprites/enemies/jefe-escarabajo.webp",
+    "width": 510,
+    "height": 512,
+    "bytes": 61210
+  },
+  "acorazado": {
+    "file": "assets/sprites/enemies/acorazado.webp",
+    "width": 157,
+    "height": 384,
+    "bytes": 21734
+  },
+  "catamaran": {
+    "file": "assets/sprites/enemies/catamaran.webp",
+    "width": 239,
+    "height": 320,
+    "bytes": 29808
+  },
+  "patrullera": {
+    "file": "assets/sprites/enemies/patrullera.webp",
+    "width": 118,
+    "height": 256,
+    "bytes": 8238
+  },
+  "tanque-media-luna": {
+    "file": "assets/sprites/enemies/tanque-media-luna.webp",
+    "width": 256,
+    "height": 228,
+    "bytes": 23668
+  },
+  "tanque-asedio": {
+    "file": "assets/sprites/enemies/tanque-asedio.webp",
+    "width": 288,
+    "height": 320,
+    "bytes": 28430
+  },
+  "agua": {
+    "file": "assets/env/agua.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 77018
+  },
+  "tierra": {
+    "file": "assets/env/tierra.webp",
+    "width": 512,
+    "height": 512,
+    "bytes": 97110
+  },
+  "borde-montana": {
+    "file": "assets/env/borde-montana.webp",
+    "width": 338,
+    "height": 768,
+    "bytes": 117456
+  },
+  "arboles": {
+    "file": "assets/env/arboles.webp",
+    "width": 320,
+    "height": 293,
+    "bytes": 41512
+  },
+  "matorral": {
+    "file": "assets/env/matorral.webp",
+    "width": 256,
+    "height": 191,
+    "bytes": 22744
+  },
+  "nubes": {
+    "file": "assets/env/nubes.webp",
+    "width": 512,
+    "height": 328,
+    "bytes": 56690
+  },
+  "edificios": {
+    "file": "assets/env/edificios.webp",
+    "width": 384,
+    "height": 264,
+    "bytes": 31192
+  },
+  "asteroides": {
+    "file": "assets/env/asteroides.webp",
+    "width": 512,
+    "height": 434,
+    "bytes": 58674
+  },
+  "central-electrica": {
+    "file": "assets/env/central-electrica.webp",
+    "width": 384,
+    "height": 372,
+    "bytes": 47360
+  },
+  "deposito": {
+    "file": "assets/env/deposito.webp",
+    "width": 336,
+    "height": 384,
+    "bytes": 42314
+  },
+  "estacion-antena": {
+    "file": "assets/env/estacion-antena.webp",
+    "width": 335,
+    "height": 384,
+    "bytes": 37656
+  },
+  "panel-hud": {
+    "file": "assets/hud/panel-hud.webp",
+    "width": 1080,
+    "height": 145,
+    "bytes": 21678
+  },
+  "pium-comic": {
+    "file": "assets/hud/pium-comic.webp",
+    "width": 512,
+    "height": 263,
+    "bytes": 47584
+  },
+  "avion-azul/level": {
+    "file": "assets/sprites/heroes/avion-azul/level.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 8450
+  },
+  "avion-azul/roll_left_15": {
+    "file": "assets/sprites/heroes/avion-azul/roll_left_15.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 8388
+  },
+  "avion-azul/roll_left_30": {
+    "file": "assets/sprites/heroes/avion-azul/roll_left_30.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 7786
+  },
+  "avion-azul/roll_right_15": {
+    "file": "assets/sprites/heroes/avion-azul/roll_right_15.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 8078
+  },
+  "avion-azul/roll_right_30": {
+    "file": "assets/sprites/heroes/avion-azul/roll_right_30.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 7332
+  },
+  "b2/level": {
+    "file": "assets/sprites/heroes/b2/level.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 3550
+  },
+  "b2/roll_left_15": {
+    "file": "assets/sprites/heroes/b2/roll_left_15.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 3268
+  },
+  "b2/roll_left_30": {
+    "file": "assets/sprites/heroes/b2/roll_left_30.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 3058
+  },
+  "b2/roll_right_15": {
+    "file": "assets/sprites/heroes/b2/roll_right_15.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 3176
+  },
+  "b2/roll_right_30": {
+    "file": "assets/sprites/heroes/b2/roll_right_30.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 3032
+  },
+  "f22/level": {
+    "file": "assets/sprites/heroes/f22/level.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 5150
+  },
+  "f22/roll_left_15": {
+    "file": "assets/sprites/heroes/f22/roll_left_15.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 5228
+  },
+  "f22/roll_left_30": {
+    "file": "assets/sprites/heroes/f22/roll_left_30.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 4868
+  },
+  "f22/roll_right_15": {
+    "file": "assets/sprites/heroes/f22/roll_right_15.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 5022
+  },
+  "f22/roll_right_30": {
+    "file": "assets/sprites/heroes/f22/roll_right_30.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 4666
+  },
+  "sr71/level": {
+    "file": "assets/sprites/heroes/sr71/level.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 4758
+  },
+  "sr71/roll_left_15": {
+    "file": "assets/sprites/heroes/sr71/roll_left_15.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 4642
+  },
+  "sr71/roll_left_30": {
+    "file": "assets/sprites/heroes/sr71/roll_left_30.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 4412
+  },
+  "sr71/roll_right_15": {
+    "file": "assets/sprites/heroes/sr71/roll_right_15.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 4692
+  },
+  "sr71/roll_right_30": {
+    "file": "assets/sprites/heroes/sr71/roll_right_30.webp",
+    "width": 256,
+    "height": 256,
+    "bytes": 4366
+  }
+}
