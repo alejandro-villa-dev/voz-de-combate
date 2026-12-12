@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#0b0f1a">
   <meta name="description" content="Voz de Combate: shooter arcade vertical que se juega con la voz. Proyecto para la Hackathon AWS desde Cero de Código Facilito.">
   <title>Voz de Combate</title>
+  <link rel="icon" href="assets/icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="preload" href="assets/hud/panel-hud.webp" as="image">
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -14,6 +17,7 @@
 
     <!-- MENÚ PRINCIPAL -->
     <section class="screen screen--menu" data-screen="menu">
+      <img class="menu-icon" src="assets/icons/icon-192.png" alt="" width="96" height="96">
       <h1 class="logo">VOZ DE<br><span>COMBATE</span></h1>
       <p class="tagline">El arcade que se pilotea con la voz</p>
       <nav class="menu">
@@ -79,7 +83,7 @@
       <h2>Mejores 20</h2>
       <div class="scores-wrap">
         <table class="scores">
-          <thead><tr><th>#</th><th>Piloto</th><th>Score</th><th>Tiempo</th><th>Dif.</th></tr></thead>
+          <thead><tr><th>#</th><th>Piloto</th><th>Score</th><th>Tiempo</th><th>Misión</th></tr></thead>
           <tbody data-scores></tbody>
         </table>
         <p class="empty" data-scores-empty hidden>Todavía no hay puntuaciones. ¡Sé el primero!</p>
@@ -92,12 +96,17 @@
     <section class="screen screen--game" data-screen="game" hidden>
       <canvas class="playfield" data-canvas></canvas>
       <div class="mic-status" data-mic-status>Micrófono apagado</div>
+      <div class="mission-chip" data-hud="mission">1-1</div>
       <div class="last-command" data-last-command aria-live="polite"></div>
       <div class="heard" data-heard hidden></div>
       <button class="pause-btn" data-action="pause" aria-label="Pausa">❚❚</button>
 
       <div class="hud" data-hud-root>
         <img class="hud__panel" src="assets/hud/panel-hud.webp" alt="" width="1080" height="145">
+        <div class="hud__bombs" data-hud="bombs-wrap" title="Bombas">
+          <img src="assets/sprites/items/bombas.webp" alt="Bombas" width="128" height="128">
+          <span data-hud="bombs">×3</span>
+        </div>
         <div class="hud__bay hud__bay--lives">
           <img data-hud="lives-icon" alt="Vidas" src="assets/sprites/heroes/avion-azul/level.webp">
           <span data-hud="lives">×3</span>
@@ -118,6 +127,22 @@
         </div>
       </div>
 
+      <!-- Historia (antes de la misión 1-1) -->
+      <div class="overlay story" data-overlay="story" hidden>
+        <p class="story__kicker">TRANSMISIÓN URGENTE</p>
+        <h2>La invasión Kódex</h2>
+        <p>Una raza extraterrestre, los <b>Kódex</b>, llegó a la Tierra con un solo objetivo:
+          <b>dominar toda la programación del planeta</b>. Sus naves bloquean las señales y nadie puede
+          escribir una línea de código sin su permiso.</p>
+        <p><b>Código Facilito</b> envía a su mejor piloto en una misión desesperada. Los controles del avión
+          fueron hackeados y solo responden a una cosa: <b>tu voz</b>.</p>
+        <p>Cruza la <b>Tierra</b>, el <b>Mar</b> y el <b>Espacio</b>, derrota a los tres jefes de la invasión
+          y libera el código del mundo.</p>
+        <p class="story__question">¿Podrás detener la amenaza… o tu voz no será suficiente?</p>
+        <button class="btn btn--primary" data-action="story-go">¡Despegar!</button>
+        <p class="small">o di «pium»</p>
+      </div>
+
       <!-- Pausa -->
       <div class="overlay" data-overlay="pause" hidden>
         <h2>Pausa</h2>
@@ -127,8 +152,11 @@
 
       <!-- Resultados -->
       <div class="overlay" data-overlay="results" hidden>
-        <h2 data-result-title>¡Misión cumplida!</h2>
-        <p class="result-score">Score <b data-result-score>0</b></p>
+        <h2 class="result-title" data-result-title>¡FELICIDADES!</h2>
+        <p class="result-sub" data-result-sub></p>
+        <p class="result-label">SCORE FINAL</p>
+        <p class="result-score"><b data-result-score>0</b></p>
+        <p class="small result-formula" data-result-formula></p>
         <p class="small" data-result-time></p>
         <form class="save-score" data-save-form hidden>
           <label>¡Entraste al top 20! Tu nombre:
@@ -161,6 +189,6 @@
     </div>
   </main>
 
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/boot.js"></script>
 </body>
 </html>

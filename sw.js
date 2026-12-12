@@ -1,11 +1,13 @@
 // Service Worker: caché para que el juego cargue al instante y gaste menos datos móviles.
 // - Imágenes (assets/): primero caché (no cambian entre versiones; si cambian, subir VERSION).
 // - HTML, CSS y JS: primero red y caché como respaldo, para recibir siempre la última versión.
-const VERSION = 'vdc-v2';
+const VERSION = 'vdc-v4';
 const CORE = [
   './',
   'index.html',
   'css/styles.css',
+  'src/boot.js',
+  'src/host-guard.js',
   'src/main.js',
   'src/config.js',
   'src/game/simulation.js',
@@ -20,6 +22,8 @@ const CORE = [
   'src/voice/command-matcher.js',
   'src/voice/hiss-detector.js',
   'src/data/scores-store.js',
+  'manifest.webmanifest',
+  'assets/icons/icon-192.png',
   'assets/hud/panel-hud.webp',
   'assets/hud/pium-comic.webp',
 ];

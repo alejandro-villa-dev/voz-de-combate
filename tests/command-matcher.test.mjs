@@ -59,3 +59,24 @@ test('un índice reutilizado tras un final es una frase nueva (Android)', () => 
   assert.deepEqual(s.push(0, 'BOMMMBA', true), ['bomb']);
   assert.deepEqual(s.push(0, 'BOMMMBA', true), [], 'reenvío duplicado de Android: no cuenta dos veces');
 });
+
+test('basta un trozo de 3 letras de la orden («pim», «ium», «omba», «ushhh»…)', () => {
+  const m = new CommandMatcher();
+  const cases = {
+    fire: ['pium', 'pim', 'ium', 'piuuu', 'pin', 'piupiu'],
+    bomb: ['bomba', 'omba', 'bommmba', 'bom', 'bumba'],
+    boost: ['pushhh', 'ushhh', 'fushh', 'push', 'shhh'],
+    left: ['izquierda', 'isquierda', 'quierda', 'esquierda', 'izq'],
+    right: ['derecha', 'drecha', 'recha', 'dereja', 'dercha'],
+  };
+  for (const [cmd, words] of Object.entries(cases)) for (const w of words) assert.deepEqual(m.matchText(w), [cmd], w);
+  for (const w of ['de', 'que', 'pues', 'mucho', 'quiero', 'hola', 'juego', 'fuego', 'casa']) assert.deepEqual(m.matchText(w), [], w);
+});
+
+test('palabra partida por el reconocedor: «de recha», «de echa», «bom ba»', () => {
+  const m = new CommandMatcher();
+  assert.deepEqual(new CommandStream(m).push(0, 'de recha', true), ['right']);
+  assert.deepEqual(new CommandStream(m).push(0, 'de echa', true), ['right']);
+  assert.deepEqual(new CommandStream(m).push(0, 'bom ba', true), ['bomb']);
+  assert.deepEqual(new CommandStream(m).push(0, 'a la derecha pium', true), ['right', 'fire']);
+});

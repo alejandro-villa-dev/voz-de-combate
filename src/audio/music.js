@@ -35,6 +35,26 @@ export const THEMES = {
     drums: 'shuffle',
     melody: [12, null, null, 14, 15, null, null, 19, null, null, 17, null, 15, null, 14, null],
   },
+  // Entra a los 2:50 de cada misión, junto con el jefe
+  boss: {
+    bpm: 152,
+    progression: [[45, 'min'], [46, 'maj'], [45, 'min'], [52, 'maj']],
+    bass: 'drive',
+    arp: 'updown',
+    drums: 'rock',
+    melody: [12, 12, null, 15, null, 13, 12, null, 12, 12, null, 18, null, 17, 15, 13],
+    leadAlways: true,
+  },
+  // Pantalla de felicidades al terminar la campaña
+  final: {
+    bpm: 104,
+    progression: [[48, 'maj'], [53, 'maj'], [55, 'maj'], [48, 'maj']],
+    bass: 'half',
+    arp: 'up',
+    drums: 'soft',
+    melody: [12, null, 16, null, 19, null, 24, null, 19, null, 16, null, 17, null, 19, null],
+    leadAlways: true,
+  },
   espacio: {
     bpm: 120,
     progression: [[45, 'min'], [45, 'sus'], [41, 'maj'], [43, 'sus']],
@@ -135,7 +155,7 @@ function scheduleStep(ctx, nodes, theme, step, t) {
   // Melodía (filtrada), entra a partir del segundo ciclo de la progresión y alterna ciclos
   const cycle = Math.floor(step / (16 * theme.progression.length));
   const m = theme.melody[s];
-  if (m != null && cycle % 2 === 1) {
+  if (m != null && (theme.leadAlways || cycle % 2 === 1)) {
     voice(ctx, nodes.lead, 'square', midi(root + m), t, stepDur * 1.8, 0.07);
   }
 

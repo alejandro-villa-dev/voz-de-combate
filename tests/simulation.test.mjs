@@ -6,9 +6,10 @@ import { PLAYER } from '../src/config.js';
 // Tramo sin enemigos para aislar las mecánicas
 const stage = { id: 't', duration: 999 };
 function game() {
-  const g = createGame({ difficulty: 'normal', stage });
+  const g = createGame({ difficulty: 'normal', stage, skipIntro: true });
   g.nextSpawn = Infinity;
   g.nextBuilding = Infinity;
+  g.itemQueue = []; // sin ítems salvo en sus pruebas
   return g;
 }
 const run = (g, secs) => {
@@ -180,8 +181,176 @@ test('enemigos mueren con 2–3 disparos y dan los puntos de su tipo', async () 
   assert.deepEqual([SCORE.air, SCORE.ground, SCORE.water, SCORE.building], [100, 50, 70, 30]);
 });
 
-test('cada misión dura 3 minutos', async () => {
-  const { MISSION_DURATION, TEST_STAGE } = await import('../src/config.js');
+
+
+// ---------- Campaña ----------
+import { MISSIONS, BOSS, BOSS_AT, MISSION_DURATION, finalScore } from '../src/config.js';
+import { computeFinalScore } from '../src/game/simulation.js';
+
+const killBoss = (g) => {
+  while (g.boss && g.boss.hp > 0) {
+    g.bullets.push({ x: g.boss.x, y: g.boss.y + 5 });
+    step(g, STEP);
+  }
+};
+
+test('campaña: 6 misiones en orden, 3 minutos cada una, jefe a los 2:50', () => {
+  assert.deepEqual(MISSIONS.map((m) => m.id), ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2']);
+  assert.deepEqual(MISSIONS.map((m) => m.name), ['Tierra', 'Tierra', 'Mar', 'Mar', 'Espacio', 'Espacio']);
   assert.equal(MISSION_DURATION, 180);
-  assert.equal(TEST_STAGE.duration, 180);
+  assert.equal(BOSS_AT, 170);
+  for (const m of MISSIONS) assert.ok(m.boss, `${m.id} tiene jefe`);
+});
+
+test('a los 2:50 entra el jefe (con aviso para cambiar la música) y aguanta 20–25 ataques', () => {
+  const g = createGame({ missions: MISSIONS, skipIntro: true });
+  g.nextSpawn = Infinity;
+  g.nextBuilding = Infinity;
+  run(g, 169.9);
+  assert.equal(g.boss, null);
+  drainEvents(g);
+  run(g, 0.2);
+  assert.ok(g.boss, 'entró el jefe');
+  assert.ok(drainEvents(g).includes('bossIncoming'));
+  assert.ok(g.boss.hp >= BOSS.hpMin && g.boss.hp <= BOSS.hpMax);
+  run(g, BOSS.enterTime + 0.5);
+  const hp = g.boss.hp;
+  let hits = 0;
+  g.lives = 99;
+  while (g.boss.hp > 0 && hits < 40) {
+    g.bullets.push({ x: g.boss.x, y: g.boss.y + 5 });
+    step(g, STEP);
+    hits++;
+  }
+  assert.equal(hits, hp, 'un ataque por disparo');
+  assert.equal(g.phase, 'clear');
+});
+
+test('matar al jefe pasa a la siguiente misión; el tiempo no corre en las transiciones', () => {
+  const g = createGame({ missions: MISSIONS, skipIntro: true });
+  g.lives = 99;
+  g.mt = BOSS_AT;
+  run(g, BOSS.enterTime + 0.5);
+  killBoss(g);
+  const tAfterBoss = g.t;
+  run(g, 3.1); // misión cumplida → intro de la 1-2
+  assert.equal(g.mission.id, '1-2');
+  assert.equal(g.phase, 'intro');
+  assert.equal(g.mt, 0);
+  assert.equal(g.t, tAfterBoss, 'el reloj total no avanzó en la transición');
+  run(g, 2.6);
+  assert.equal(g.phase, 'play');
+});
+
+test('tras la 3-2 la campaña termina con victoria', () => {
+  const g = createGame({ missions: MISSIONS.slice(-1), skipIntro: true });
+  g.lives = 99;
+  g.mt = BOSS_AT;
+  run(g, BOSS.enterTime + 0.5);
+  killBoss(g);
+  run(g, 3.1);
+  assert.equal(g.status, 'won');
+  assert.equal(g.mission.id, '3-2');
+});
+
+test('score final = puntos por enemigos × tiempo total (s) × número de mundo', () => {
+  assert.equal(finalScore({ killPoints: 1000, totalTime: 600.7, world: 3 }), 1000 * 600 * 3);
+  const g = createGame({ missions: MISSIONS.slice(2), skipIntro: true }); // empieza en 2-1
+  g.score = 500;
+  g.t = 100;
+  assert.equal(computeFinalScore(g), 500 * 100 * 2);
+});
+
+// ---------- Ítems ----------
+import { ITEMS, BOMB } from '../src/config.js';
+import { itemSchedule } from '../src/game/simulation.js';
+
+const dropItem = (g, kind) => g.items.push({ kind, x: g.player.x, y: g.player.y - 5, born: g.clock });
+
+test('cada misión programa al menos 2 ítems de cada tipo antes del jefe', () => {
+  for (const m of MISSIONS) {
+    const q = itemSchedule(m);
+    assert.ok(q.filter((i) => i.kind === 'bombas').length >= 2, m.id);
+    assert.ok(q.filter((i) => i.kind === 'doble').length >= 2, m.id);
+    assert.ok(q.every((i) => i.at > 0 && i.at < m.bossAt), m.id);
+    assert.deepEqual(q.map((i) => i.at), [...q.map((i) => i.at)].sort((a, b) => a - b));
+  }
+});
+
+test('los ítems caen en la misión y se recogen al tocarlos (+200 cada uno, fuera de la fórmula)', () => {
+  const g = game();
+  g.itemQueue = [{ kind: 'bombas', at: 0.1 }];
+  run(g, 0.2);
+  assert.equal(g.items.length, 1);
+  dropItem(g, 'doble');
+  run(g, STEP);
+  assert.equal(g.itemPoints, ITEMS.points);
+  g.score = 100;
+  g.t = 10;
+  assert.equal(computeFinalScore(g), 100 * 10 * 1 + ITEMS.points);
+});
+
+test('bombas: empieza con 3, se gastan, sin bombas no sale ninguna y el ítem suma una (máx. 3)', () => {
+  const g = game();
+  assert.equal(g.bombsLeft, BOMB.start);
+  for (let i = 0; i < 3; i++) {
+    command(g, 'bomb');
+    run(g, BOMB.cooldown + 0.1);
+  }
+  assert.equal(g.bombsLeft, 0);
+  const before = g.bombs.length;
+  command(g, 'bomb');
+  assert.equal(g.bombs.length, before, 'sin bombas no se lanza');
+  dropItem(g, 'bombas');
+  run(g, STEP);
+  assert.equal(g.bombsLeft, 1);
+  for (let i = 0; i < 4; i++) {
+    dropItem(g, 'bombas');
+    run(g, STEP);
+  }
+  assert.equal(g.bombsLeft, BOMB.max);
+});
+
+test('disparo doble: 1.º por ambas alas, 2.º azul y más rápido, 3.º no cambia nada', () => {
+  const g = game();
+  command(g, 'fire');
+  run(g, STEP);
+  assert.equal(g.bullets[0].x, g.player.x, 'sin ítem dispara del centro');
+  run(g, 3.5);
+  dropItem(g, 'doble');
+  run(g, STEP);
+  g.bullets = [];
+  command(g, 'fire');
+  run(g, STEP);
+  assert.equal(g.bullets.length, 2);
+  assert.ok(g.bullets.every((b) => Math.abs(b.x - g.player.x) === ITEMS.wingOffset && !b.blue), 'por ambas alas');
+  const normalSpeed = g.bullets[0].speed;
+  dropItem(g, 'doble');
+  run(g, 1.1);
+  g.bullets = [];
+  command(g, 'fire');
+  run(g, STEP);
+  assert.ok(g.bullets.length === 2 && g.bullets.every((b) => b.blue && b.speed > normalSpeed), 'azules y más rápidas');
+  dropItem(g, 'doble');
+  run(g, STEP);
+  assert.equal(g.doubleLevel, 2);
+  assert.equal(g.itemPoints, 3 * ITEMS.points, 'cada ítem suma 200 aunque no cambie nada');
+});
+
+test('la puntuación se toma al pasar misión/mundo, al ganar y al perder las 3 vidas', () => {
+  const g = createGame({ missions: MISSIONS.slice(1, 3), skipIntro: true }); // 1-2 → 2-1
+  g.lives = 99;
+  g.score = 300;
+  g.mt = BOSS_AT;
+  run(g, BOSS.enterTime + 0.5);
+  killBoss(g);
+  assert.equal(g.checkpoint.reason, 'world');
+  assert.equal(g.checkpoint.score, computeFinalScore(g));
+  const l = game();
+  l.lives = 1;
+  l.player.damage = PLAYER.hitsPerLife - 1;
+  l.enemyBullets.push({ x: l.player.x, y: l.player.y, vx: 0, vy: 0 });
+  run(l, STEP);
+  assert.equal(l.status, 'lost');
+  assert.equal(l.checkpoint.reason, 'lost');
 });

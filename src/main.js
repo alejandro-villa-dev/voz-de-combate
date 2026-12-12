@@ -1,7 +1,7 @@
 // Orquestación: pantallas, voz, simulación, render, HUD y audio.
 
-import { PLANES, ROLL_POSES, TEST_STAGE } from './config.js';
-import { createGame, step, command, drainEvents, STEP } from './game/simulation.js';
+import { PLANES, ROLL_POSES, MISSIONS, BOSS } from './config.js';
+import { createGame, step, command, drainEvents, computeFinalScore, STEP } from './game/simulation.js';
 import { createRenderer } from './game/renderer.js';
 import { loadAll, heroPose, enemySprite, envSprite } from './game/assets.js';
 import { createHud } from './hud/hud.js';
@@ -101,7 +101,7 @@ async function renderScores() {
   list.forEach((s, i) => {
     const tr = document.createElement('tr');
     if (s.date === state.lastSavedId) tr.className = 'is-new';
-    const cells = [i + 1, s.name, String(s.score).padStart(6, '0'), fmtTime(s.time), s.difficulty === 'dificil' ? 'Difícil' : 'Normal'];
+    const cells = [i + 1, s.name, Math.round(s.score).toLocaleString('es-MX'), fmtTime(s.time), s.mission ?? '-'];
     for (const c of cells) {
       const td = document.createElement('td');
       td.textContent = c; // textContent: los nombres nunca se interpretan como HTML
@@ -156,6 +156,10 @@ const CMD_LABEL = { left: '◀ IZQUIERDA', right: 'DERECHA ▶', fire: 'PIUM!', 
 const lastCmdEl = $('[data-last-command]');
 let lastCmdTimer = 0;
 function handleCommand(cmd) {
+  if (state.inStory) {
+    if (cmd === 'fire') endStory(); // «pium» para despegar
+    return;
+  }
   if (!state.game || state.paused) return;
   command(state.game, cmd);
   lastCmdEl.textContent = CMD_LABEL[cmd] ?? cmd;
@@ -182,28 +186,86 @@ const renderer = createRenderer(canvas);
 const hud = createHud($('[data-hud-root]'));
 window.addEventListener('resize', () => state.game && renderer.resize());
 
+// Imágenes de una misión (solo las que usa)
+function missionSprites(m) {
+  const sprites = {};
+  if (m.background.tile) sprites[m.background.tile] = envSprite(m.background.tile);
+  for (const id of m.decor ?? []) sprites[id] = envSprite(id);
+  if (m.clouds) sprites.nubes = envSprite('nubes');
+  for (const id of [...m.air, ...m.ground, ...m.water]) sprites[id] = enemySprite(id);
+  for (const id of m.buildings) sprites[id] = envSprite(id);
+  if (m.boss) sprites[m.boss.sprite] = `assets/sprites/bosses/${m.boss.sprite}.webp`;
+  sprites['item-bombas'] = 'assets/sprites/items/bombas.webp';
+  sprites['item-doble'] = 'assets/sprites/items/doble.webp';
+  return sprites;
+}
+
+/** Carga (o completa) las imágenes de una misión y las añade al mapa actual. */
+async function loadMission(m) {
+  const missing = Object.fromEntries(Object.entries(missionSprites(m)).filter(([k]) => !state.images?.[k]));
+  const loaded = await loadAll(missing);
+  state.images = { ...state.images, ...loaded };
+}
+
 async function startGame() {
   $('[data-modal="mic"]').hidden = true;
   $('[data-overlay="results"]').hidden = true;
   $('[data-overlay="pause"]').hidden = true;
-  const stage = TEST_STAGE;
-  // Solo las imágenes de este tramo/misión
-  const sprites = { tile: envSprite(stage.tile), arboles: envSprite('arboles'), matorral: envSprite('matorral') };
-  for (const id of [...stage.air, ...stage.ground, ...stage.water]) sprites[id] = enemySprite(id);
-  for (const id of stage.buildings) sprites[id] = envSprite(id);
-  for (const pose of ROLL_POSES) sprites[pose] = heroPose(state.plane, pose);
-  state.images = await loadAll(sprites);
+  const params = new URLSearchParams(location.search);
+  // Pruebas: ?mision=2-1 empieza en esa misión; ?jefe adelanta el reloj hasta el jefe
+  const startIdx = Math.max(0, MISSIONS.findIndex((m) => m.id === params.get('mision')));
+  const missions = MISSIONS.slice(startIdx);
 
-  state.game = createGame({ difficulty: state.difficulty, stage });
+  const poses = {};
+  for (const pose of ROLL_POSES) poses[pose] = heroPose(state.plane, pose);
+  state.images = await loadAll(poses);
+  await loadMission(missions[0]);
+  if (missions[1]) loadMission(missions[1]); // la siguiente se prepara en segundo plano
+
+  state.game = createGame({ difficulty: state.difficulty, missions });
+  if (params.has('jefe')) state.game.mt = missions[0].bossAt - 2;
+  // ?items: los ítems caen en los primeros segundos (capturas y pruebas)
+  if (params.has('items')) state.game.itemQueue = ['doble', 'bombas', 'doble', 'bombas'].map((kind, i) => ({ kind, at: 0.5 + i * 1.6 }));
   hud.setPlane(state.plane);
   show('game');
   renderer.resize();
-  playMusic(stage.music);
+  playMusic(missions[0].music);
   state.paused = false;
+  // Historia antes de la 1-1 (la partida espera hasta despegar)
+  const showStory = (startIdx === 0 && !params.has('demo') && !state.storySeen) || params.has('historia');
+  $('[data-overlay="story"]').hidden = !showStory;
+  state.inStory = showStory;
   state.acc = 0;
   state.lastFrame = performance.now();
   cancelAnimationFrame(state.rafId);
   state.rafId = requestAnimationFrame(frame);
+}
+
+function endStory() {
+  if (!state.inStory) return;
+  state.inStory = false;
+  state.storySeen = true; // en «Jugar de nuevo» no se repite
+  $('[data-overlay="story"]').hidden = true;
+}
+
+function handleGameEvent(g, ev) {
+  playSfx(ev);
+  if (ev === 'missionIntro') {
+    // Nueva misión: música del mundo, y se prepara la siguiente durante la transición
+    loadMission(g.mission);
+    const next = g.missions[g.missionIndex + 1];
+    if (next) loadMission(next);
+    playMusic(g.mission.music);
+  } else if (ev === 'bossIncoming') {
+    playMusic('boss'); // a los 2:50 cambia la música
+  } else if (ev === 'bossDefeated') {
+    stopMusic();
+    playSfx('victory');
+  } else if (ev === 'victory') {
+    playMusic('final');
+  } else if (ev === 'defeat') {
+    stopMusic();
+  }
 }
 
 function frame(now) {
@@ -211,18 +273,15 @@ function frame(now) {
   if (!g) return;
   const dt = Math.min(0.25, (now - state.lastFrame) / 1000);
   state.lastFrame = now;
-  if (!state.paused) {
+  if (!state.paused && !state.inStory) {
     state.acc += dt;
     while (state.acc >= STEP) {
       step(g, STEP);
       state.acc -= STEP;
     }
   }
-  // Eventos → sonido (máx. un efecto de cada tipo por frame)
-  for (const ev of new Set(drainEvents(g))) {
-    playSfx(ev);
-    if (ev === 'victory' || ev === 'defeat') stopMusic();
-  }
+  // Eventos → sonido y música (máx. un efecto de cada tipo por frame)
+  for (const ev of new Set(drainEvents(g))) handleGameEvent(g, ev);
   renderer.draw(g, state.images, { showLanes: DEBUG });
   hud.update(g);
   if (g.status !== 'playing') {
@@ -232,15 +291,35 @@ function frame(now) {
   state.rafId = requestAnimationFrame(frame);
 }
 
+const fmtNum = (n) => Math.round(n).toLocaleString('es-MX');
+
 async function showResults(g) {
   const won = g.status === 'won';
-  $('[data-result-title]').textContent = won ? '¡Tramo superado!' : 'Derribado';
-  $('[data-result-score]').textContent = String(g.score).padStart(6, '0');
-  $('[data-result-time]').textContent = `Tiempo ${fmtTime(g.t)} · ${g.difficulty === 'dificil' ? 'Difícil' : 'Normal'}`;
+  // La puntuación se toma al pasar cada misión o mundo, al ganar y al perder las 3 vidas.
+  // Si el jugador sale desde la pausa, cuenta la última puntuación tomada.
+  const c = g.checkpoint ?? {
+    killPoints: g.score, itemPoints: g.itemPoints, time: g.t, kills: g.kills,
+    world: g.mission.world, missionId: g.mission.id, score: computeFinalScore(g),
+  };
+  state.result = c;
+  state.finalScore = c.score;
+  const overlay = $('[data-overlay="results"]');
+  overlay.classList.toggle('is-victory', won);
+  $('[data-result-title]').textContent = won ? '¡FELICIDADES!' : g.status === 'quit' ? 'Retirada' : 'Derribado';
+  $('[data-result-sub]').textContent = won
+    ? 'Completaste los 3 mundos: Tierra, Mar y Espacio'
+    : g.status === 'quit'
+      ? `Puntuación tomada al completar la misión ${c.missionId}`
+      : `Caíste en la misión ${g.mission.id} (${g.mission.name})`;
+  $('[data-result-score]').textContent = fmtNum(c.score);
+  $('[data-result-formula]').textContent =
+    `${fmtNum(c.killPoints)} pts por enemigos × ${fmtNum(Math.floor(c.time))} s de juego × mundo ${c.world}` +
+    ` + ${fmtNum(c.itemPoints)} pts de ítems`;
+  $('[data-result-time]').textContent = `Tiempo total ${fmtTime(c.time)} · ${c.kills} enemigos · ${g.difficulty === 'dificil' ? 'Difícil' : 'Normal'}`;
   const form = $('[data-save-form]');
-  form.hidden = !(await scoresStore.qualifies(g.score));
+  form.hidden = !(c.score > 0 && (await scoresStore.qualifies(c.score)));
   form.dataset.saved = '';
-  $('[data-overlay="results"]').hidden = false;
+  overlay.hidden = false;
 }
 
 $('[data-save-form]').addEventListener('submit', async (e) => {
@@ -251,11 +330,13 @@ $('[data-save-form]').addEventListener('submit', async (e) => {
   const g = state.game;
   const entry = await scoresStore.save({
     name: form.elements.name.value,
-    score: g.score,
-    time: g.t,
+    score: state.finalScore, // score final: puntos × tiempo × mundo + ítems
+    killPoints: state.result.killPoints,
+    itemPoints: state.result.itemPoints,
+    time: state.result.time,
     difficulty: g.difficulty,
     plane: state.plane,
-    mission: g.stage.id,
+    mission: state.result.missionId,
   });
   state.lastSavedId = entry.date;
   form.hidden = true;
@@ -300,8 +381,20 @@ const ACTIONS = {
   },
   pause: () => togglePause(),
   resume: () => togglePause(false),
-  quit: () => quitToMenu(),
+  quit: () => {
+    // Con una misión ya superada, salir muestra la última puntuación tomada (se puede guardar)
+    const g = state.game;
+    if (g && g.status === 'playing' && g.checkpoint) {
+      g.status = 'quit';
+      state.paused = false;
+      $('[data-overlay="pause"]').hidden = true;
+      stopMusic();
+      return;
+    }
+    quitToMenu();
+  },
   replay: () => startGame(),
+  'story-go': () => endStory(),
   'mic-allow': async () => {
     await ensureAudio();
     await voice.start();
@@ -339,10 +432,21 @@ function storageNoticeSeen() {
 show('menu');
 
 // Modo demo de pruebas (?demo): arranca directo y emite órdenes automáticas, sin micrófono.
-if (new URLSearchParams(location.search).has('demo')) {
+if (new URLSearchParams(location.search).has('historia')) startGame(); // capturas: pantalla de historia
+else if (new URLSearchParams(location.search).has('demo')) {
   const script = ['right', 'fire', 'right', 'fire', 'left', 'left', 'left', 'bomb', 'fire', 'boost', 'right'];
   let i = 0;
-  startGame().then(() => setInterval(() => handleCommand(script[i++ % script.length]), 700));
+  startGame().then(() => {
+    setInterval(() => handleCommand(script[i++ % script.length]), 700);
+    // ?felicidades: muestra la pantalla final con valores de ejemplo (capturas del README)
+    if (new URLSearchParams(location.search).has('felicidades')) {
+      const g = state.game;
+      Object.assign(g, { score: 18450, kills: 196, t: 1112, itemPoints: 2400, missionIndex: g.missions.length - 1 });
+      g.mission = g.missions[g.missionIndex];
+      g.status = 'won';
+      g.events.push('victory');
+    }
+  });
 }
 
 // Caché sin conexión: el Service Worker guarda código e imágenes tras la primera visita

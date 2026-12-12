@@ -7,11 +7,14 @@ export function createHud(root) {
   const el = {
     livesIcon: root.querySelector('[data-hud="lives-icon"]'),
     lives: root.querySelector('[data-hud="lives"]'),
+    bombs: root.querySelector('[data-hud="bombs"]'),
+    bombsWrap: root.querySelector('[data-hud="bombs-wrap"]'),
     time: root.querySelector('[data-hud="time"]'),
     score: root.querySelector('[data-hud="score"]'),
     piumColor: root.querySelector('[data-hud="pium-color"]'),
     piumLock: root.querySelector('[data-hud="pium-lock"]'),
     pium: root.querySelector('[data-hud="pium"]'),
+    mission: document.querySelector('[data-hud="mission"]'),
   };
   const last = {};
 
@@ -26,6 +29,18 @@ export function createHud(root) {
       el.livesIcon.src = `assets/sprites/heroes/${planeId}/level.webp`;
     },
     update(g) {
+      set('mission', g.mission.id, (v) => (el.mission.textContent = `MISIÓN ${v}`));
+      set('bombs', g.bombsLeft, (v) => {
+        const gained = last.bombsShown !== undefined && v > last.bombsShown;
+        last.bombsShown = v;
+        el.bombs.textContent = `×${v}`;
+        el.bombsWrap.classList.toggle('is-empty', v === 0);
+        if (gained) {
+          el.bombsWrap.classList.remove('is-gain');
+          void el.bombsWrap.offsetWidth; // reinicia la animación
+          el.bombsWrap.classList.add('is-gain');
+        }
+      });
       set('lives', g.lives, (v) => (el.lives.textContent = `×${Math.max(0, v)}`));
       const secs = Math.floor(g.t);
       set('time', secs, (v) => {

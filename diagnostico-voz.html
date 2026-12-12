@@ -30,7 +30,9 @@
   <div id="log"></div>
 </main>
 <script type="module">
+  import { blockIfNotAllowed } from './src/host-guard.js';
   import { CommandMatcher, CommandStream } from './src/voice/command-matcher.js';
+  if (blockIfNotAllowed()) throw new Error('Dominio no permitido');
   import { loadPersonalAliases } from './src/voice/voice-input.js';
 
   const $ = (id) => document.getElementById(id);

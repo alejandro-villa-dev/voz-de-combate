@@ -56,10 +56,10 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     }
     onStatus('requesting');
     try {
-      // Pide el micrófono con cancelación de eco y control de ganancia: la música del juego
-      // por el altavoz no se cuela y los gritos no saturan.
+      // Micrófono con cancelación de eco (la música del juego no se cuela) y ganancia automática
+      // (sube las voces bajas). Sin supresión de ruido: borraría el soplido «pushhh».
       micStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true },
       });
     } catch (err) {
       onStatus(err?.name === 'NotAllowedError' ? 'denied' : 'error', err?.message);
@@ -77,7 +77,15 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     rec.lang = lang;
     rec.continuous = true;
     rec.interimResults = true;
-    rec.maxAlternatives = 1;
+    rec.maxAlternatives = 3; // si la 1.ª transcripción no es una orden, se miran las otras
+    // Sesgo hacia las palabras del juego (Chrome reciente con reconocimiento en el dispositivo)
+    try {
+      if (typeof SpeechRecognitionPhrase === 'function' && 'phrases' in rec) {
+        rec.phrases = ['izquierda', 'derecha', 'pium', 'bomba', 'push'].map((w) => new SpeechRecognitionPhrase(w, 5));
+      }
+    } catch {
+      /* sin sesgo de frases */
+    }
     // Reconocimiento en el dispositivo si el navegador lo ofrece (menos latencia y sin enviar audio).
     try {
       if ('processLocally' in rec && typeof Rec.available === 'function') {
@@ -92,7 +100,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
       networkErrors = 0;
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const res = ev.results[i];
-        const text = res[0].transcript;
+        const text = bestAlternative(res, matcher);
         onTranscript(text, res.isFinal);
         if (!enabled) continue;
         for (const cmd of stream.push(i, text, res.isFinal)) onCommand(cmd);
@@ -184,4 +192,19 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
       stream = new CommandStream(matcher);
     },
   };
+}
+
+/** La alternativa con más órdenes reconocidas; a igualdad, la más probable (la primera). */
+function bestAlternative(res, matcher) {
+  let best = res[0].transcript;
+  let bestCount = matcher.matchText(best).length;
+  for (let a = 1; a < res.length; a++) {
+    const t = res[a].transcript;
+    const n = matcher.matchText(t).length;
+    if (n > bestCount) {
+      best = t;
+      bestCount = n;
+    }
+  }
+  return best;
 }

@@ -23,6 +23,11 @@ JOBS = [
     ('enemigos/barcos/Patrullera hidroala de plasma turquesa-3.png', 'assets/sprites/enemies/patrullera.webp', 256, True, 82),
     ('enemigos/tanques/Tanque alienígena de media luna-2.png', 'assets/sprites/enemies/tanque-media-luna.webp', 256, True, 82),
     ('enemigos/tanques/Tanque de asedio de obsidiana-3.png', 'assets/sprites/enemies/tanque-asedio.webp', 320, True, 82),
+    # Jefes (uno por mundo). El espacial se renderiza desde su GLB con Blender:
+    #   blender -b --factory-startup --python tools/blender/render_roll_sprites.py -- "<glb>" <salida> 512 0
+    ('enemigos/tanques/boss/Jefe alienígena acorazado con núcleo naranja-1.png', 'assets/sprites/bosses/boss-tierra.webp', 384, True, 82),
+    ('enemigos/barcos/boss/Jefe alienígena acorazado de tres cascos-2.png', 'assets/sprites/bosses/boss-mar.webp', 384, True, 82),
+    ('tools/blender/boss-espacio-render.webp', 'assets/sprites/bosses/boss-espacio.webp', 384, True, 85),
     # Entorno: baldosas sin costuras (sin recorte) y decorados
     ('entorno/Baldosa de agua verde azulado sin costuras-2.png', 'assets/env/agua.webp', 512, False, 80),
     ('entorno/Baldosa de tierra marrón desgastada-3.png', 'assets/env/tierra.webp', 512, False, 80),
@@ -36,6 +41,8 @@ JOBS = [
     ('entorno/Depósito industrial futurista con tanques oxidados-10.png', 'assets/env/deposito.webp', 384, True, 80),
     ('entorno/Estación futurista con antena satelital-11.png', 'assets/env/estacion-antena.webp', 384, True, 80),
     # HUD: panel vacío de cuatro bahías (base) e icono PIUM. «Barra HUD ejemplo» es solo maqueta.
+    ('items/Cápsula de doble disparo-1.png', 'assets/sprites/items/doble.webp', 128, True, 85),
+    ('items/Cápsula de recarga de bombas-2.png', 'assets/sprites/items/bombas.webp', 128, True, 85),
     ('HUD/Panel HUD arcade industrial de cuatro bahías.png', 'assets/hud/panel-hud.webp', 1080, True, 85),
     ('HUD/PIUM explosivo de cómic noventero.png', 'assets/hud/pium-comic.webp', 512, True, 88),
 ]

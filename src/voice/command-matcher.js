@@ -1,8 +1,12 @@
 // Traduce texto reconocido (a menudo mal pronunciado, gritado o alargado) a órdenes del juego.
 // Módulo puro: no usa APIs del navegador, se puede probar con Node.
 //
-// Órdenes: 'left' (izquierda), 'right' (derecha), 'fire' (pium), 'bomb' (bomba).
-// «pushhh» (impulso) no es una palabra: lo detecta aparte el analizador de audio.
+// Órdenes: 'left' (izquierda), 'right' (derecha), 'fire' (pium), 'bomb' (bomba), 'boost' (pushhh).
+// «pushhh» lo detecta también el analizador de audio (soplido); aquí se acepta si el reconocedor
+// lo escribe como palabra («push», «ush», «fush»…).
+//
+// Regla general: basta con que la palabra contenga un trozo de al menos 3 letras de la orden
+// («pim», «ium» → pium; «omba» → bomba; «ush» → pushhh; «recha» → derecha).
 
 /** Minúsculas, sin tildes, solo letras y espacios, y letras repetidas colapsadas («bommmba» → «bomba»). */
 export function normalize(text) {
@@ -21,11 +25,22 @@ const BASE_ALIASES = {
   left: ['izquierda', 'isquierda', 'esquierda', 'izquierdo', 'isquierdo', 'quierda', 'izkierda', 'iskierda', 'squierda', 'izquier', 'izq'],
   right: ['derecha', 'drecha', 'derecho', 'dereča', 'direcha', 'derechas', 'erecha', 'dereja', 'derrecha'],
   fire: ['pium', 'piu', 'pio', 'pium', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu'],
-  bomb: ['bomba', 'bonba', 'bom', 'bum', 'bomb', 'pompa', 'bombas', 'vomba', 'bomva', 'boma', 'bumba', 'bomba bomba'],
+  bomb: ['bomba', 'bonba', 'bom', 'bum', 'bomb', 'pompa', 'bombas', 'vomba', 'bomva', 'boma', 'bumba', 'bomba bomba', 'omba', 'bon'],
+  boost: ['push', 'pushh', 'ush', 'fush', 'bush', 'puch', 'fuch', 'shh', 'sh', 'pus', 'fus', 'chu', 'shu'],
 };
 
+// Trozos (de 3 letras o más) que delatan cada orden aunque el resto de la palabra salga mal.
+// Se revisan en este orden; están elegidos para no chocar entre sí ni con palabras comunes.
+const FRAGMENTS = [
+  ['boost', /sh|^[pfbv]?u(s|ch|x)$|^[pfbv]u(s|ch)h?[aeiou]?$/],
+  ['fire', /piu|ium|pim|biu|fiu|pyu|pew|bium|^p[iy][nmo]$|^[ptkb]iu|^pu[mn]$/],
+  ['bomb', /bom|omba|omb|umba|bonb|vomb|pomp|^bum|^bon$|^bomb/],
+  ['left', /izq|isq|esq|zqu|squ|izk|isk|quierd|kierd|ierda|ierdo|^izqu/],
+  ['right', /derech|drech|direch|rech|dereh|derej|reja$|^dere|^der[eaio]?c|^de?h?e?cha$/],
+];
+
 // Palabras frecuentes que nunca deben disparar una orden aunque se parezcan.
-const STOP_WORDS = new Set(['de', 'que', 'pues', 'pero', 'por', 'para', 'pie', 'pio pio', 'bien', 'eso', 'esa', 'hecha', 'echa', 'era', 'iba', 'pon', 'bo']);
+const STOP_WORDS = new Set(['de', 'que', 'pues', 'pero', 'por', 'para', 'pie', 'pio pio', 'bien', 'eso', 'esa', 'hecha', 'echa', 'era', 'iba', 'pon', 'bo', 'mucho', 'mucha', 'quiero', 'quieres', 'quiere']);
 
 // Prefijos seguros (palabras largas cortadas por el reconocedor a mitad de frase).
 const PREFIXES = [
@@ -76,6 +91,7 @@ export class CommandMatcher {
     for (const [cmd, prefixes] of PREFIXES) {
       if (prefixes.some((p) => word.startsWith(p))) return cmd;
     }
+    for (const [cmd, re] of FRAGMENTS) if (re.test(word)) return cmd;
     if (word.length < 4) return null;
     const maxDist = word.length >= 7 ? 2 : 1;
     let best = null;
@@ -130,7 +146,17 @@ export class CommandStream {
     const out = [];
     for (let i = done; i < words.length; i++) {
       const isLast = i === words.length - 1;
-      const cmd = this.matcher.matchWord(words[i]);
+      let cmd = this.matcher.matchWord(words[i]);
+      // Palabra partida por el reconocedor: «de recha», «bom ba», «iz quierda» → se prueban juntas
+      if (!cmd && i + 1 < words.length && !this.matcher.matchWord(words[i + 1])) {
+        const joined = this.matcher.matchWord(normalize(words[i] + words[i + 1]));
+        if (joined) {
+          out.push(joined);
+          done = i += 2;
+          i -= 1; // el for suma 1
+          continue;
+        }
+      }
       if (cmd) {
         out.push(cmd);
         done = i + 1;

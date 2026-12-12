@@ -84,6 +84,10 @@ const SFX = {
   },
 
   /** Inicio de la recarga: trinquete mecánico corto. */
+  itemPickup(ctx, out, t) {
+    // arpegio ascendente corto
+    [523, 659, 784, 1047].forEach((f, i) => tone(ctx, out, { type: 'square', freq: f, start: t + i * 0.05, dur: 0.07, vol: 0.13 }));
+  },
   reloadStart(ctx, out, t) {
     for (let i = 0; i < 3; i++) {
       noise(ctx, out, { start: t + i * 0.06, dur: 0.03, vol: 0.2, filter: 'highpass', freq: 3500 });

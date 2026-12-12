@@ -4,11 +4,12 @@
 // alta y sostenida al menos `minMs`. Es independiente del idioma y no usa red.
 
 export const HISS_DEFAULTS = {
-  minMs: 280, // duración mínima del siseo
-  highRatio: 0.55, // fracción de energía por encima de splitHz
-  splitHz: 3000,
-  minLevel: 0.012, // nivel RMS mínimo (descarta silencio)
-  cooldownMs: 1500, // evita dobles activaciones del mismo soplido
+  minMs: 130, // duración mínima del siseo (corta: el impulso responde casi al instante)
+  highRatio: 0.45, // fracción de energía por encima de splitHz
+  splitHz: 2800,
+  minLevel: 0.005, // nivel RMS mínimo tras la ganancia (descarta silencio)
+  gain: 3, // amplificación de la señal antes de analizarla (más sensibilidad)
+  cooldownMs: 900, // evita dobles activaciones del mismo soplido
 };
 
 /**
@@ -22,7 +23,9 @@ export function createHissDetector(ctx, stream, onHiss, opts = {}) {
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 1024;
   analyser.smoothingTimeConstant = 0.3;
-  source.connect(analyser); // no se conecta a la salida: no se oye el micrófono
+  const boost = ctx.createGain();
+  boost.gain.value = cfg.gain;
+  source.connect(boost).connect(analyser); // no se conecta a la salida: no se oye el micrófono
 
   const freq = new Float32Array(analyser.frequencyBinCount);
   const time = new Float32Array(analyser.fftSize);
@@ -63,7 +66,7 @@ export function createHissDetector(ctx, stream, onHiss, opts = {}) {
     } else {
       hissSince = 0;
     }
-    setTimeout(loop, 20); // ~50 Hz, independiente del frame rate
+    setTimeout(loop, 15); // ~66 Hz, independiente del frame rate
   };
   loop();
 

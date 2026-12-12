@@ -34,7 +34,22 @@ export const BOMB = {
   speed: 520,
   radius: 90, // provisional: radio de daño
   damage: 6,
-  cooldown: 3, // provisional: disponibilidad aún por definir
+  cooldown: 3, // s entre bombas
+  start: 3, // bombas al empezar la partida
+  max: 3, // máximo que se puede llevar (HUD: ×3, ×2, ×1)
+};
+
+// Ítems que caen durante las misiones. Cada uno suma ITEMS.points (se agregan al final, fuera de la fórmula).
+//  - bombas: +1 bomba (hasta BOMB.max)
+//  - doble: 1.ª vez dispara por ambas alas; 2.ª vez balas azules y más rápidas; después ya no cambia nada
+export const ITEMS = {
+  points: 200,
+  perMission: 2, // cada ítem aparece al menos 2 veces por misión
+  size: 46,
+  pickRadius: 40,
+  speed: 110, // px/s hacia abajo
+  wingOffset: 18, // px desde el centro del avión a cada ala
+  blueSpeedMul: 1.25, // balas azules: un poco más rápidas
 };
 
 // Aviones jugables (sprites 2D renderizados desde los modelos 3D)
@@ -76,19 +91,83 @@ export const TARGET_KINDS = {
   building: { score: SCORE.building, fires: false, crater: true, layer: 'ground' },
 };
 
-export const MISSION_DURATION = 180; // s: cada misión dura 3 minutos
+export const MISSION_DURATION = 180; // s: reloj interno de cada misión (3 minutos)
+export const BOSS_AT = 170; // s: a los 2:50 cambia la música y entra el jefe
+
+export const BOSS = {
+  hpMin: 20, // ataques que aguanta el jefe (aleatorio entre min y max)
+  hpMax: 25,
+  bombDamage: 3, // una bomba cuenta como 3 ataques contra el jefe
+  score: 500,
+  y: 170, // altura donde se queda combatiendo
+  enterTime: 3, // s que tarda en entrar a la pantalla
+  fireEvery: 1.3, // s entre ráfagas apuntadas
+  volleyEvery: 3.2, // s entre cortinas de disparos rectos
+};
 
 export const LIVES = 3;
 
-// Tramo de prueba (independiente de las seis misiones de campaña)
-export const TEST_STAGE = {
-  id: 'prueba',
-  name: 'Tramo de prueba',
-  music: 'tierra',
-  tile: 'tierra',
-  duration: MISSION_DURATION,
-  air: ['interceptor', 'explorador'],
-  ground: ['tanque-media-luna', 'tanque-asedio'],
-  water: [],
-  buildings: ['edificios', 'central-electrica', 'deposito', 'estacion-antena'],
-};
+// Transiciones entre misiones (el tiempo de juego no corre)
+export const TRANSITION = { intro: 2.5, clear: 3 };
+
+// Tres mundos, dos misiones cada uno. Un jefe por tipo de mapa.
+export const WORLDS = [
+  {
+    n: 1,
+    name: 'Tierra',
+    music: 'tierra',
+    background: { type: 'tile', tile: 'tierra' },
+    air: ['interceptor', 'explorador'],
+    ground: ['tanque-media-luna', 'tanque-asedio'],
+    water: [],
+    buildings: ['edificios', 'central-electrica', 'deposito', 'estacion-antena'],
+    decor: ['arboles', 'matorral'],
+    boss: { sprite: 'boss-tierra', kind: 'ground', size: 250, name: 'Coloso de núcleo naranja' },
+  },
+  {
+    n: 2,
+    name: 'Mar',
+    music: 'mar',
+    background: { type: 'tile', tile: 'agua' },
+    air: ['interceptor', 'explorador'],
+    ground: [],
+    water: ['patrullera', 'catamaran', 'acorazado'],
+    buildings: [],
+    decor: [],
+    clouds: true,
+    boss: { sprite: 'boss-mar', kind: 'water', size: 270, name: 'Acorazado de tres cascos' },
+  },
+  {
+    n: 3,
+    name: 'Espacio',
+    music: 'espacio',
+    background: { type: 'stars' },
+    air: ['interceptor', 'explorador', 'jefe-escarabajo'],
+    ground: [],
+    water: [],
+    buildings: [],
+    decor: ['asteroides'],
+    boss: { sprite: 'boss-espacio', kind: 'air', size: 290, name: 'Nave nodriza magenta' },
+  },
+];
+
+// Seis misiones en orden: 1-1, 1-2, 2-1, 2-2, 3-1, 3-2. La segunda de cada mundo es más intensa.
+export const MISSIONS = WORLDS.flatMap((w) =>
+  [1, 2].map((m) => ({
+    ...w,
+    id: `${w.n}-${m}`,
+    world: w.n,
+    mission: m,
+    duration: MISSION_DURATION,
+    bossAt: BOSS_AT,
+    intensity: m === 1 ? 1 : 1.3, // multiplica la frecuencia de aparición de enemigos
+  })),
+);
+
+/**
+ * Score final que se guarda: puntos por enemigos destruidos × tiempo total (s) × número de mundo.
+ * (Fórmula central: cambiarla aquí cambia el juego, la pantalla final y el ranking.)
+ */
+export function finalScore({ killPoints, totalTime, world }) {
+  return Math.round(killPoints * Math.floor(totalTime) * world);
+}

@@ -21,7 +21,7 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 // Solo se sirve lo que usa el juego (no los originales pesados ni herramientas)
-const ALLOWED = ['index.html', 'diagnostico-voz.html', 'sw.js', 'css', 'src', 'assets', 'legal'];
+const ALLOWED = ['index.html', 'diagnostico-voz.html', 'manifest.webmanifest', 'sw.js', 'css', 'src', 'assets', 'legal'];
 
 createServer(async (req, res) => {
   try {
