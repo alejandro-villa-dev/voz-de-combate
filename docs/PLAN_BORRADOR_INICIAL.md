@@ -1,12 +1,12 @@
 # Plan de desarrollo para Claude
 
-> **Documento histórico.** Primer borrador con nombre provisional; la especificación vigente es [PLAN_VOZ_DE_COMBATE.md](PLAN_VOZ_DE_COMBATE.md).
+> **Borrador inicial** escrito al comenzar la hackathon (11 de diciembre de 2026), con nombre y mecánicas provisionales. La especificación vigente es [PLAN_VOZ_DE_COMBATE.md](PLAN_VOZ_DE_COMBATE.md).
 
 ## Objetivo
 
 Construye un arcade web original de desplazamiento vertical. El avión avanza automáticamente y todas las acciones de vuelo se ejecutan por voz. El jugador debe poder completar una misión sin usar teclado ni ratón durante la partida. El clic inicial sirve para iniciar y autorizar el micrófono.
 
-Primero implementa y prueba todo en local. Usa JavaScript, HTML, CSS y Canvas. Mantén el reconocimiento de voz separado de la lógica de juego mediante acciones como moverIzquierda, moverDerecha, disparar, lanzarBomba y activarTurbo. Usa el código y activos que ya existan en la carpeta si resultan compatibles.
+Primero implementa y prueba todo en local. Usa JavaScript, HTML, CSS y Canvas. Mantén el reconocimiento de voz separado de la lógica de juego mediante acciones como moverIzquierda, moverDerecha, disparar, lanzarBomba y activarTurbo. Usa los recursos gráficos creados para el proyecto que estén en la carpeta.
 
 ## Mecánicas mínimas
 

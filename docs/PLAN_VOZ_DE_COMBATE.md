@@ -151,7 +151,7 @@ Usa una sola tabla DynamoDB con dos tipos de registro. Conserva el nombre y corr
 
 ## Recursos y ejecución para Claude
 
-Empieza por inventariar el proyecto que abrió Alejandro. Busca los recursos en `naves heroe/`, `enemigos/barcos/`, `enemigos/naves/`, `enemigos/tanques/`, `entorno/` y `HUD/`. Comprueba nombres, extensiones, transparencia y qué aviones tienen GLB. Reutiliza los originales y guarda derivados por separado. Usa este documento como la especificación vigente del juego. Lee `docs/REGLAMENTO_Y_ENTREGA.md` y el reglamento oficial para la entrega. `docs/PLAN_PROTOTIPO_ANTERIOR.md` documenta un prototipo anterior con otro nombre, tres carriles y comandos adicionales. Para esta versión usa **Voz de Combate**, nueve carriles iniciales y los comandos **izquierda, derecha, pium y bomba**, además del sonido provisional **pushhh**.
+Empieza por inventariar el proyecto que abrió Alejandro. Busca los recursos en `naves heroe/`, `enemigos/barcos/`, `enemigos/naves/`, `enemigos/tanques/`, `entorno/` y `HUD/`. Comprueba nombres, extensiones, transparencia y qué aviones tienen GLB. Reutiliza los originales y guarda derivados por separado. Usa este documento como la especificación vigente del juego. Lee `docs/REGLAMENTO_Y_ENTREGA.md` y el reglamento oficial para la entrega. `docs/PLAN_BORRADOR_INICIAL.md` es el primer borrador del evento, con otro nombre, tres carriles y comandos adicionales. Para esta versión usa **Voz de Combate**, nueve carriles iniciales y los comandos **izquierda, derecha, pium y bomba**, además del sonido provisional **pushhh**.
 
 ### Modelos, alabeo y enemigos fijos
 
