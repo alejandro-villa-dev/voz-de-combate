@@ -168,3 +168,9 @@ test('despegar: también «despega» y sus variantes, aunque el reconocedor lo p
   const s = new CommandStream(m);
   for (const t of ['des pega', 'es pega', 'des pegar']) assert.deepEqual(s.commandsIn(t), ['launch'], t);
 });
+
+test('arrancar la misión: «comienza» también cuenta como despegar, sin confundir «como» o «comida»', () => {
+  const s = new CommandStream(new CommandMatcher());
+  for (const t of ['comienza', 'COMIENZAAA', 'comenzar', 'mienza', 'ya comienza']) assert.deepEqual(s.commandsIn(t), ['launch'], t);
+  for (const t of ['como', 'comida', 'empieza']) assert.deepEqual(s.commandsIn(t), [], t);
+});

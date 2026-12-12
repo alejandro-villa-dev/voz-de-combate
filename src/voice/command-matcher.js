@@ -37,7 +37,9 @@ const BASE_ALIASES = {
   // Chrome escribe «espegar» como «es pegar» (se unen solas) y «epegar» como «en pegar» o «pegar».
   // Solo cuenta en la pantalla de historia, así que «pegar» no estorba durante la partida.
   launch: ['despegar', 'despega', 'despeguen', 'despegue', 'despeguemos', 'espegar', 'espega', 'epegar', 'epega', 'egar', 'despegamos',
-    'pegar', 'enpegar', 'enpega'],
+    'pegar', 'enpegar', 'enpega',
+    // «comienza» también arranca la misión (solo cuenta en la pantalla de historia)
+    'comienza', 'comenzar', 'comienzo', 'comience', 'comiencen', 'comenzamos', 'comenza', 'omienza', 'mienza', 'comiensa'],
   boost: ['push', 'pushh', 'ush', 'fush', 'bush', 'puch', 'fuch', 'shh', 'sh', 'pus', 'fus', 'chu', 'shu'],
 };
 
