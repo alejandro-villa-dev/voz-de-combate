@@ -132,7 +132,7 @@ node --test tests/          # 65 pruebas automáticas
 - **Teclado de prueba** (sin voz): ← → mover · Espacio pium · B bomba · ↑ pushhh · Esc pausa.
 - **Android:** conecta el teléfono por USB, ejecuta `adb reverse tcp:8080 tcp:8080` y abre `http://localhost:8080` en Chrome del teléfono.
 - **¿No te reconoce?** Abre `http://localhost:8080/diagnostico-voz.html`: muestra el nivel del micrófono, lo que oye el reconocedor y la orden detectada.
-- Parámetros de prueba: `?debug` (carriles y texto oído; en localhost, la consola del servidor muestra lo que oye y hace el juego), `?demo` (juega solo), `?mision=2-1`, `?jefe`.
+- Parámetros de prueba: `?debug` (texto oído; en localhost, la consola del servidor muestra lo que oye y hace el juego), `?demo` (juega solo), `?mision=2-1`, `?jefe`.
 
 ## Estructura
 

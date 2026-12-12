@@ -514,7 +514,7 @@ function frame(now) {
   }
   // Eventos → sonido y música (máx. un efecto de cada tipo por frame)
   for (const ev of new Set(drainEvents(g))) handleGameEvent(g, ev);
-  renderer.draw(g, state.images, { showLanes: DEBUG });
+  renderer.draw(g, state.images);
   hud.update(g);
   if (g.status !== 'playing') {
     showResults(g);

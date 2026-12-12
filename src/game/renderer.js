@@ -48,7 +48,7 @@ export function createRenderer(canvas) {
     ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
   }
 
-  function draw(g, images, { showLanes = false } = {}) {
+  function draw(g, images, { showLanes = true } = {}) {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.imageSmoothingEnabled = true;
 
@@ -61,6 +61,7 @@ export function createRenderer(canvas) {
     // Decorados anclados al terreno (pasan con el scroll)
     for (const d of g.decor) if (d.layer !== 'sky') drawSprite(images[d.sprite], d.x, d.y, d.size);
 
+    // Guías de carril: ayudan a ver dónde está el avión y cuánto se movió con cada orden
     if (showLanes) {
       ctx.strokeStyle = 'rgba(255,255,255,0.12)';
       ctx.setLineDash([6, 10]);

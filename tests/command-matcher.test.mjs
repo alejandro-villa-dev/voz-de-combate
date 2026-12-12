@@ -159,3 +159,12 @@ test('si Chrome corrige palabras de la TV por una orden, la orden no se pierde',
   assert.deepEqual(s.pushSession('derecha izquierda'), []);
   assert.deepEqual(s.pushSession('derecha izquierda de recha'), ['right']);
 });
+
+test('despegar: también «despega» y sus variantes, aunque el reconocedor lo parta en dos', () => {
+  const m = new CommandMatcher();
+  for (const t of ['despega', 'despegar', 'despegue', 'despego', 'espega', 'epega', 'DESPEGAAA', 'ya despega']) {
+    assert.deepEqual(m.matchText(t), ['launch'], t);
+  }
+  const s = new CommandStream(m);
+  for (const t of ['des pega', 'es pega', 'des pegar']) assert.deepEqual(s.commandsIn(t), ['launch'], t);
+});
