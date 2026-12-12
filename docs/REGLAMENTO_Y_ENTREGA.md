@@ -20,10 +20,10 @@ Fuente: reglamento de Código Facilito actualizado el 9 de diciembre de 2026 y d
 
 ## Evaluación
 
-| Criterio | Peso | Cómo demostrarlo en Escuadrón Eco |
+| Criterio | Peso | Cómo demostrarlo en Voz de Combate |
 | --- | --- | --- |
 | Impacto tecnológico | 25 % | Mostrar una misión completa jugada sin usar las manos durante el vuelo |
-| Innovación | 25 % | Mostrar cómo el avance automático y los tres carriles hacen que las órdenes discretas de voz funcionen en un arcade |
+| Innovación | 25 % | Mostrar cómo el avance automático y los carriles hacen que las órdenes discretas de voz funcionen en un arcade |
 | Uso de AWS | 35 % | Explicar y mostrar el alojamiento y cualquier servicio adicional que integre la versión final |
 | Software funcional y entregables | 15 % | Dar al jurado enlaces accesibles al juego, al repositorio y al video |
 
@@ -46,4 +46,4 @@ El diagrama de arquitectura se valora y es opcional. Inclúyelo en el README si 
 - 2:15–3:30: explicar cómo funciona el reconocimiento y mostrar el uso de AWS desde la demo. Si quedó ranking, mostrar el puntaje registrado.
 - 3:30–4:00: indicar dónde probar la demo y consultar el repositorio.
 
-Reglamento: https://chatgpt.com/library?file_id=libfile_6b3b14fdfa1081918f74851450aed148&account_id=personal
+Reglamento oficial: publicado por Código Facilito en los canales oficiales del evento (actualizado el 9 de diciembre de 2026).

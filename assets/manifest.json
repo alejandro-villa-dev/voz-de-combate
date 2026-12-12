@@ -155,92 +155,92 @@
     "height": 256,
     "bytes": 7332
   },
-  "b2/level": {
-    "file": "assets/sprites/heroes/b2/level.webp",
+  "ala-nocturna/level": {
+    "file": "assets/sprites/heroes/ala-nocturna/level.webp",
     "width": 256,
     "height": 256,
     "bytes": 3550
   },
-  "b2/roll_left_15": {
-    "file": "assets/sprites/heroes/b2/roll_left_15.webp",
+  "ala-nocturna/roll_left_15": {
+    "file": "assets/sprites/heroes/ala-nocturna/roll_left_15.webp",
     "width": 256,
     "height": 256,
     "bytes": 3268
   },
-  "b2/roll_left_30": {
-    "file": "assets/sprites/heroes/b2/roll_left_30.webp",
+  "ala-nocturna/roll_left_30": {
+    "file": "assets/sprites/heroes/ala-nocturna/roll_left_30.webp",
     "width": 256,
     "height": 256,
     "bytes": 3058
   },
-  "b2/roll_right_15": {
-    "file": "assets/sprites/heroes/b2/roll_right_15.webp",
+  "ala-nocturna/roll_right_15": {
+    "file": "assets/sprites/heroes/ala-nocturna/roll_right_15.webp",
     "width": 256,
     "height": 256,
     "bytes": 3176
   },
-  "b2/roll_right_30": {
-    "file": "assets/sprites/heroes/b2/roll_right_30.webp",
+  "ala-nocturna/roll_right_30": {
+    "file": "assets/sprites/heroes/ala-nocturna/roll_right_30.webp",
     "width": 256,
     "height": 256,
     "bytes": 3032
   },
-  "f22/level": {
-    "file": "assets/sprites/heroes/f22/level.webp",
+  "halcon-gris/level": {
+    "file": "assets/sprites/heroes/halcon-gris/level.webp",
     "width": 256,
     "height": 256,
     "bytes": 5150
   },
-  "f22/roll_left_15": {
-    "file": "assets/sprites/heroes/f22/roll_left_15.webp",
+  "halcon-gris/roll_left_15": {
+    "file": "assets/sprites/heroes/halcon-gris/roll_left_15.webp",
     "width": 256,
     "height": 256,
     "bytes": 5228
   },
-  "f22/roll_left_30": {
-    "file": "assets/sprites/heroes/f22/roll_left_30.webp",
+  "halcon-gris/roll_left_30": {
+    "file": "assets/sprites/heroes/halcon-gris/roll_left_30.webp",
     "width": 256,
     "height": 256,
     "bytes": 4868
   },
-  "f22/roll_right_15": {
-    "file": "assets/sprites/heroes/f22/roll_right_15.webp",
+  "halcon-gris/roll_right_15": {
+    "file": "assets/sprites/heroes/halcon-gris/roll_right_15.webp",
     "width": 256,
     "height": 256,
     "bytes": 5022
   },
-  "f22/roll_right_30": {
-    "file": "assets/sprites/heroes/f22/roll_right_30.webp",
+  "halcon-gris/roll_right_30": {
+    "file": "assets/sprites/heroes/halcon-gris/roll_right_30.webp",
     "width": 256,
     "height": 256,
     "bytes": 4666
   },
-  "sr71/level": {
-    "file": "assets/sprites/heroes/sr71/level.webp",
+  "flecha-negra/level": {
+    "file": "assets/sprites/heroes/flecha-negra/level.webp",
     "width": 256,
     "height": 256,
     "bytes": 4758
   },
-  "sr71/roll_left_15": {
-    "file": "assets/sprites/heroes/sr71/roll_left_15.webp",
+  "flecha-negra/roll_left_15": {
+    "file": "assets/sprites/heroes/flecha-negra/roll_left_15.webp",
     "width": 256,
     "height": 256,
     "bytes": 4642
   },
-  "sr71/roll_left_30": {
-    "file": "assets/sprites/heroes/sr71/roll_left_30.webp",
+  "flecha-negra/roll_left_30": {
+    "file": "assets/sprites/heroes/flecha-negra/roll_left_30.webp",
     "width": 256,
     "height": 256,
     "bytes": 4412
   },
-  "sr71/roll_right_15": {
-    "file": "assets/sprites/heroes/sr71/roll_right_15.webp",
+  "flecha-negra/roll_right_15": {
+    "file": "assets/sprites/heroes/flecha-negra/roll_right_15.webp",
     "width": 256,
     "height": 256,
     "bytes": 4692
   },
-  "sr71/roll_right_30": {
-    "file": "assets/sprites/heroes/sr71/roll_right_30.webp",
+  "flecha-negra/roll_right_30": {
+    "file": "assets/sprites/heroes/flecha-negra/roll_right_30.webp",
     "width": 256,
     "height": 256,
     "bytes": 4366

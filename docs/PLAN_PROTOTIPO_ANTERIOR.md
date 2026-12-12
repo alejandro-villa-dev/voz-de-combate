@@ -1,6 +1,6 @@
 # Plan de desarrollo para Claude
 
-Proyecto provisional: Escuadrón Eco. Categoría: Videojuegos. Abre también REGLAMENTO_Y_ENTREGA.md antes de implementar.
+> **Documento histórico.** Primer borrador con nombre provisional; la especificación vigente es [PLAN_VOZ_DE_COMBATE.md](PLAN_VOZ_DE_COMBATE.md).
 
 ## Objetivo
 
@@ -37,9 +37,9 @@ El usuario pondrá en el proyecto la imagen original de cada avión y los modelo
 
 | Avión | Imagen original | Modelo 3D | Prioridad |
 | --- | --- | --- | --- |
-| F-22 Raptor | assets/fuentes/f22-raptor.png | assets/fuentes/f22-raptor.glb | Primer avión jugable y primera generación |
-| B-2 Spirit | assets/fuentes/b2-spirit.png | assets/fuentes/b2-spirit.glb | Segunda generación si hay cupo |
-| SR-71 Blackbird | assets/fuentes/sr71-blackbird.png | Opcional | Usar el PNG cenital si solo hay dos generaciones |
+| Halcón Gris | naves heroe/Halcón Gris en vista cenital.png | .glb local | Primer avión jugable y primera generación |
+| Ala Nocturna | naves heroe/Ala Nocturna en vista cenital.png | .glb local | Segunda generación si hay cupo |
+| Flecha Negra | naves heroe/Flecha Negra en vista cenital.png | Opcional | Usar el PNG cenital si solo hay dos generaciones |
 
 - Conserva los PNG originales cenitales con fondo transparente. Guarda los GLB como fuentes de trabajo y exclúyelos de los archivos servidos en la demo web.
 - Hunyuan V3.6: 500k caras, textura activada, 2K, PNG, eliminación de iluminación activada y textura sin costuras desactivada. Descarga en GLB. Revisa el primer modelo en Blender antes de gastar la segunda generación.
