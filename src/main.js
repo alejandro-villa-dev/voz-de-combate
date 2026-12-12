@@ -16,7 +16,12 @@ import { ensurePlayers, hasVoice, cleanName, PLAYER_COUNT_KEY, MAX_PROFILES } fr
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-const DEBUG = new URLSearchParams(location.search).has('debug');
+// Depuración (?debug) solo en el equipo de desarrollo: en AWS no se expone nada extra en la consola
+const IS_LOCAL = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
+// Parámetros de prueba (?demo, ?mision=, ?jefe, ?items, ?historia…): solo en local, para que en AWS
+// nadie pueda saltarse misiones ni dejar que el juego juegue solo y luego guardar ese puntaje.
+const TEST_PARAMS = IS_LOCAL ? new URLSearchParams(location.search) : new URLSearchParams();
+const DEBUG = TEST_PARAMS.has('debug');
 
 // ---------- Depuración en vivo (?debug) ----------
 // Registro de lo que oye y hace el juego. En localhost se envía al servidor local de desarrollo
@@ -442,7 +447,7 @@ async function startGame() {
   $('[data-modal="mic"]').hidden = true;
   $('[data-overlay="results"]').hidden = true;
   $('[data-overlay="pause"]').hidden = true;
-  const params = new URLSearchParams(location.search);
+  const params = TEST_PARAMS;
   // Pruebas: ?mision=2-1 empieza en esa misión; ?jefe adelanta el reloj hasta el jefe
   const startIdx = Math.max(0, MISSIONS.findIndex((m) => m.id === params.get('mision')));
   const missions = MISSIONS.slice(startIdx);
@@ -561,9 +566,9 @@ $('[data-save-form]').addEventListener('submit', async (e) => {
   if (form.dataset.saved || !state.game) return;
   form.dataset.saved = '1';
   const g = state.game;
+  // El score no se envía: el almacén lo recalcula desde sus partes y rechaza lo imposible
   const entry = await scoresStore.save({
     name: form.elements.name.value,
-    score: state.finalScore, // score final: puntos × tiempo × mundo + ítems
     killPoints: state.result.killPoints,
     itemPoints: state.result.itemPoints,
     time: state.result.time,
@@ -571,8 +576,13 @@ $('[data-save-form]').addEventListener('submit', async (e) => {
     plane: state.plane,
     mission: state.result.missionId,
   });
-  state.lastSavedId = entry.date;
   form.hidden = true;
+  if (!entry) {
+    playSfx('locked');
+    $('[data-result-sub]').textContent = 'Esta puntuación no es válida y no se guardó.';
+    return;
+  }
+  state.lastSavedId = entry.date;
   playSfx('reloadDone');
 });
 
@@ -690,18 +700,18 @@ async function decideConsent(value) {
   await setConsent(value);
   registerServiceWorker();
 }
-if (!getConsent() && !new URLSearchParams(location.search).has('demo')) $('[data-consent]').hidden = false;
+if (!getConsent() && !TEST_PARAMS.has('demo')) $('[data-consent]').hidden = false;
 show('menu');
 
 // Modo demo de pruebas (?demo): arranca directo y emite órdenes automáticas, sin micrófono.
-if (new URLSearchParams(location.search).has('historia')) startGame(); // capturas: pantalla de historia
-else if (new URLSearchParams(location.search).has('demo')) {
+if (TEST_PARAMS.has('historia')) startGame(); // capturas: pantalla de historia
+else if (TEST_PARAMS.has('demo')) {
   const script = ['right', 'fire', 'right', 'fire', 'left', 'left', 'left', 'bomb', 'fire', 'boost', 'right'];
   let i = 0;
   startGame().then(() => {
     setInterval(() => handleCommand(script[i++ % script.length]), 700);
     // ?felicidades: muestra la pantalla final con valores de ejemplo (capturas del README)
-    if (new URLSearchParams(location.search).has('felicidades')) {
+    if (TEST_PARAMS.has('felicidades')) {
       const g = state.game;
       Object.assign(g, { score: 18450, kills: 196, t: 1112, itemPoints: 2400, missionIndex: g.missions.length - 1 });
       g.mission = g.missions[g.missionIndex];

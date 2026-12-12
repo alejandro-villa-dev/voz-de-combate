@@ -17,7 +17,10 @@ import { CommandMatcher, normalize } from './command-matcher.js';
 import { loadPersonalAliases, savePersonalAliases } from './voice-input.js';
 import { KeywordModel, dtw } from './kws-core.js';
 
-const DEBUG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
+const DEBUG =
+  typeof location !== 'undefined' &&
+  ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname) &&
+  new URLSearchParams(location.search).has('debug');
 import {
   PRINT_KEYS,
   SAMPLES_PER_CMD,

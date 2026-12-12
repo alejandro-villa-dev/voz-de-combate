@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Página no encontrada · Voz de Combate</title>
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <!-- Página estática, sin scripts: se sirve para cualquier dirección que no existe
+       (por ejemplo /login o /admin). No muestra lo que se escribió en la dirección. -->
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #f2f4ff; text-align: center;
+      background: radial-gradient(ellipse at 50% 20%, #1c2650 0%, #0b1020 60%, #05070f 100%);
+    }
+    main { max-width: 420px; }
+    img { width: 96px; height: 96px; border-radius: 22px; }
+    .code {
+      margin: 16px 0 0; font-size: 72px; font-weight: 900; letter-spacing: 0.06em; line-height: 1;
+      color: #ffd34d; text-shadow: 0 5px 0 #8a2b12;
+    }
+    h1 { margin: 12px 0 8px; font-size: 24px; }
+    p { margin: 0 0 22px; opacity: 0.85; line-height: 1.5; }
+    a.btn {
+      display: inline-block; padding: 14px 28px; border-radius: 14px; font-weight: 800; text-decoration: none;
+      text-transform: uppercase; letter-spacing: 0.05em; color: #fff;
+      background: linear-gradient(#ff7a3d, #d9431c); border: 2px solid #ffb27d;
+    }
+    a.btn:focus-visible, a.btn:hover { outline: 3px solid #ffd34d; outline-offset: 3px; }
+    .small { margin-top: 26px; font-size: 13px; opacity: 0.6; }
+  </style>
+</head>
+<body>
+<main>
+  <img src="/assets/icons/icon-192.png" alt="" width="96" height="96">
+  <p class="code">404</p>
+  <h1>Esta página no existe</h1>
+  <p>Tu avión se salió del radar: la dirección que escribiste no lleva a ninguna parte de Voz de Combate.</p>
+  <a class="btn" href="/">Volver al juego</a>
+  <p class="small">Proyecto para la Hackathon AWS desde Cero de Código Facilito.</p>
+</main>
+</body>
+</html>

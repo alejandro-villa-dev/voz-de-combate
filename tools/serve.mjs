@@ -21,7 +21,17 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 // Solo se sirve lo que usa el juego (no los originales pesados ni herramientas)
-const ALLOWED = ['index.html', 'diagnostico-voz.html', 'manifest.webmanifest', 'sw.js', 'css', 'src', 'assets', 'legal'];
+const ALLOWED = ['index.html', '404.html', 'diagnostico-voz.html', 'manifest.webmanifest', 'sw.js', 'css', 'src', 'assets', 'legal'];
+
+/** Página 404 (igual que en AWS): cualquier dirección que no existe, sin revelar qué se pidió. */
+async function notFound(res) {
+  try {
+    const body = await readFile(join(ROOT, '404.html'));
+    res.writeHead(404, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache' }).end(body);
+  } catch {
+    res.writeHead(404).end('No encontrado');
+  }
+}
 
 const LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 
@@ -49,7 +59,7 @@ createServer(async (req, res) => {
     const file = normalize(join(ROOT, path));
     const rel = file.slice(ROOT.length + 1);
     if (!file.startsWith(ROOT + sep) || !ALLOWED.some((a) => rel === a || rel.startsWith(a + sep))) {
-      res.writeHead(404).end('No encontrado');
+      await notFound(res);
       return;
     }
     if (!(await stat(file)).isFile()) throw new Error('no file');
@@ -60,6 +70,6 @@ createServer(async (req, res) => {
     });
     res.end(body);
   } catch {
-    res.writeHead(404).end('No encontrado');
+    await notFound(res);
   }
 }).listen(PORT, () => console.log(`Voz de Combate en http://localhost:${PORT}`));

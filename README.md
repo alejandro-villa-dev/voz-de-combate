@@ -117,6 +117,27 @@ flowchart LR
 
 Mientras tanto, las puntuaciones se guardan en el navegador mediante un adaptador con la misma interfaz que usará la API de AWS ([src/data/scores-store.js](src/data/scores-store.js)).
 
+### Seguridad del ranking
+
+El juego corre en el navegador, así que **ningún dato que llegue desde ahí se da por bueno**: el score podría editarse en el almacenamiento del navegador, con las herramientas de desarrollo o con una petición inventada.
+
+- **El score no se envía:** se recalcula desde sus partes (puntos por enemigos, tiempo, misión e ítems) con la fórmula oficial ([src/data/score-rules.js](src/data/score-rules.js)).
+- **Cada parte tiene un límite real del juego:**
+  - puntos de enemigos en múltiplos de 10 y como mucho ~220 por segundo, más 500 por jefe;
+  - ítems de 200, como mucho 6 por misión;
+  - cada misión dura al menos 2:50, así que no se llega al mundo 3 en un minuto;
+  - una misión no dura más de 15 minutos.
+
+  Lo imposible se rechaza.
+- **Ranking local:** cada puntuación lleva un sello calculado con sus datos; si se edita a mano o se agrega una inventada, deja de mostrarse.
+- **Sin atajos en producción:** los parámetros de prueba (`?demo` juega solo, `?mision=` salta misiones, `?jefe`, `?debug`) solo funcionan en localhost. El estado de la partida no queda expuesto en la consola.
+- **En AWS (ranking en línea):** las mismas reglas corren en la **Lambda**, donde el jugador no tiene acceso.
+  - Solo pueden guardar puntuaciones los jugadores con sesión de **Cognito**.
+  - Cada partida se abre en el servidor y su puntuación se acepta **una sola vez** y solo si el tiempo real transcurrido cuadra con el tiempo declarado.
+  - **API Gateway** limita la cantidad de peticiones.
+  - **DynamoDB** solo lo escribe la Lambda.
+- **Página 404:** cualquier dirección que no existe (`/login`, `/admin`…) muestra [404.html](404.html), sin repetir lo que se escribió. En Amplify se activa con la regla de redirección `/<*>` → `/404.html` (tipo *404 Rewrite*).
+
 **El juego solo se ejecuta en localhost y en su alojamiento oficial en AWS.** Este repositorio es público para revisar el código, pero GitHub Pages está desactivado y el juego no arranca en otros dominios ([src/host-guard.js](src/host-guard.js)).
 
 ## Ejecutar en local
@@ -125,14 +146,14 @@ Requisitos: **Node.js 18+** y **Google Chrome**. No hay dependencias que instala
 
 ```bash
 node tools/serve.mjs        # abre http://localhost:8080 en Chrome
-node --test tests/          # 65 pruebas automáticas
+node --test tests/          # 73 pruebas automáticas
 ```
 
 - Pulsa **Juego nuevo**, elige cuántos jugadores son, pulsa **Jugar** junto a tu nombre, elige avión, permite el micrófono y supera la prueba de voz.
 - **Teclado de prueba** (sin voz): ← → mover · Espacio pium · B bomba · ↑ pushhh · Esc pausa.
 - **Android:** conecta el teléfono por USB, ejecuta `adb reverse tcp:8080 tcp:8080` y abre `http://localhost:8080` en Chrome del teléfono.
 - **¿No te reconoce?** Abre `http://localhost:8080/diagnostico-voz.html`: muestra el nivel del micrófono, lo que oye el reconocedor y la orden detectada.
-- Parámetros de prueba: `?debug` (texto oído; en localhost, la consola del servidor muestra lo que oye y hace el juego), `?demo` (juega solo), `?mision=2-1`, `?jefe`.
+- Parámetros de prueba (solo en localhost): `?debug` (texto oído; en localhost, la consola del servidor muestra lo que oye y hace el juego), `?demo` (juega solo), `?mision=2-1`, `?jefe`.
 
 ## Estructura
 
