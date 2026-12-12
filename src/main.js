@@ -5,12 +5,13 @@ import { createGame, step, command, drainEvents, computeFinalScore, STEP } from 
 import { createRenderer } from './game/renderer.js';
 import { loadAll, heroPose, enemySprite, envSprite } from './game/assets.js';
 import { createHud } from './hud/hud.js';
-import { unlockAudio, getContext, getVolume, setVolume } from './audio/audio-engine.js';
+import { unlockAudio, getContext, getVolume, setVolume, isSfxBusy } from './audio/audio-engine.js';
 import { playSfx } from './audio/sfx.js';
 import { playMusic, stopMusic } from './audio/music.js';
 import { createVoiceInput } from './voice/voice-input.js';
 import { createVoiceCheck } from './voice/voice-check.js';
 import { scoresStore } from './data/scores-store.js';
+import { getConsent, setConsent } from './consent.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -32,8 +33,6 @@ const state = {
 // ---------- Pantallas ----------
 function show(name) {
   for (const s of $$('[data-screen]')) s.hidden = s.dataset.screen !== name;
-  const notice = $('[data-storage-notice]');
-  notice.hidden = name !== 'menu' || storageNoticeSeen();
   if (name === 'menu' || name === 'planes' || name === 'settings' || name === 'scores') {
     if (getContext()) playMusic('menu');
   }
@@ -131,7 +130,8 @@ const MIC_TEXT = {
 const checkStatusEl = $('[data-check-status]');
 const voice = createVoiceInput({
   getAudioContext: getContext,
-  onCommand: (cmd) => (voiceCheck.isRunning() ? voiceCheck.onCommand(cmd) : handleCommand(cmd)),
+  isOutputBusy: isSfxBusy, // el soplido no se confunde con los efectos del propio juego
+  onCommand: (cmd, source) => (voiceCheck.isRunning() ? voiceCheck.onCommand(cmd, source) : handleCommand(cmd)),
   onStatus: (status, detail) => {
     const text = MIC_TEXT[status] + (status === 'listening' && DEBUG ? ` (${detail})` : status === 'error' && detail ? ` (${detail})` : '');
     micEl.textContent = text;
@@ -157,9 +157,10 @@ const lastCmdEl = $('[data-last-command]');
 let lastCmdTimer = 0;
 function handleCommand(cmd) {
   if (state.inStory) {
-    if (cmd === 'fire') endStory(); // «pium» para despegar
+    if (cmd === 'fire' || cmd === 'launch') endStory(); // «pium» o «despegar»
     return;
   }
+  if (cmd === 'launch') return; // fuera de la historia «despegar» no hace nada
   if (!state.game || state.paused) return;
   command(state.game, cmd);
   lastCmdEl.textContent = CMD_LABEL[cmd] ?? cmd;
@@ -406,10 +407,9 @@ const ACTIONS = {
     startGame();
   },
   'mic-cancel': () => ($('[data-modal="mic"]').hidden = true),
-  'storage-ok': () => {
-    localStorage.setItem('vdc.storageNotice', '1');
-    $('[data-storage-notice]').hidden = true;
-  },
+  'consent-accept': () => decideConsent('all'),
+  'consent-reject': () => decideConsent('necessary'),
+  'consent-open': () => ($('[data-consent]').hidden = false),
 };
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
@@ -422,13 +422,26 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- Inicio ----------
-function storageNoticeSeen() {
-  try {
-    return localStorage.getItem('vdc.storageNotice') === '1';
-  } catch {
-    return false;
-  }
+// ---------- Secciones de la página (menú superior) ----------
+// «Jugar» muestra solo el juego; las demás, solo su información. Salir de «Jugar» pausa la partida.
+const VIEWS = ['jugar', 'como-se-juega', 'historia', 'proyecto'];
+function showView() {
+  const view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'jugar';
+  for (const el of $$('[data-view]')) el.hidden = !el.dataset.view.split(' ').includes(view);
+  for (const a of $$('.site-nav a')) a.classList.toggle('is-current', a.getAttribute('href') === `#${view}`);
+  if (view !== 'jugar') togglePause(true);
+  window.scrollTo(0, 0);
 }
+window.addEventListener('hashchange', showView);
+showView();
+
+// Consentimiento: el banner aparece hasta que se acepte o rechace; se puede cambiar desde el pie.
+async function decideConsent(value) {
+  $('[data-consent]').hidden = true;
+  await setConsent(value);
+  registerServiceWorker();
+}
+if (!getConsent() && !new URLSearchParams(location.search).has('demo')) $('[data-consent]').hidden = false;
 show('menu');
 
 // Modo demo de pruebas (?demo): arranca directo y emite órdenes automáticas, sin micrófono.
@@ -449,7 +462,12 @@ else if (new URLSearchParams(location.search).has('demo')) {
   });
 }
 
-// Caché sin conexión: el Service Worker guarda código e imágenes tras la primera visita
-if ('serviceWorker' in navigator && location.hostname !== '127.0.0.1' && !DEBUG) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+// Caché sin conexión: el Service Worker guarda código e imágenes tras la primera visita.
+// Es opcional: solo se activa si se aceptó el almacenamiento.
+function registerServiceWorker() {
+  if (getConsent() !== 'all') return;
+  if ('serviceWorker' in navigator && location.hostname !== '127.0.0.1' && !DEBUG) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
 }
+registerServiceWorker();

@@ -4,6 +4,7 @@
 // Nota de privacidad: en Chrome el reconocimiento puede procesarse en servidores de Google.
 // Si el navegador ofrece reconocimiento en el dispositivo, se usa ese modo.
 
+import { prefs } from '../consent.js';
 import { CommandMatcher, CommandStream } from './command-matcher.js';
 import { createHissDetector } from './hiss-detector.js';
 
@@ -11,7 +12,7 @@ const ALIASES_KEY = 'vdc.voiceAliases';
 
 export function loadPersonalAliases() {
   try {
-    return JSON.parse(localStorage.getItem(ALIASES_KEY) || '{}');
+    return JSON.parse(prefs.get(ALIASES_KEY) || '{}');
   } catch {
     return {};
   }
@@ -19,7 +20,7 @@ export function loadPersonalAliases() {
 
 export function savePersonalAliases(aliases) {
   try {
-    localStorage.setItem(ALIASES_KEY, JSON.stringify(aliases));
+    prefs.set(ALIASES_KEY, JSON.stringify(aliases));
   } catch {
     /* sin almacenamiento */
   }
@@ -31,12 +32,12 @@ export function isSpeechSupported() {
 
 /**
  * @param {object} o
- * @param {(cmd:string)=>void} o.onCommand
+ * @param {(cmd:string, source:'voice'|'hiss')=>void} o.onCommand
  * @param {(status:string, detail?:string)=>void} [o.onStatus] off|requesting|listening|denied|unsupported|error
  * @param {(text:string, isFinal:boolean)=>void} [o.onTranscript] texto oído (depuración y calibración)
  * @param {()=>AudioContext|null} [o.getAudioContext]
  */
-export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, getAudioContext = () => null, lang = 'es-MX' }) {
+export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, getAudioContext = () => null, isOutputBusy = () => false, lang = 'es-MX' }) {
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let matcher = new CommandMatcher(loadPersonalAliases());
   let stream = new CommandStream(matcher);
@@ -67,7 +68,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     }
     active = true;
     const ctx = getAudioContext();
-    if (ctx) hiss = createHissDetector(ctx, micStream, () => enabled && onCommand('boost'));
+    if (ctx) hiss = createHissDetector(ctx, micStream, () => enabled && onCommand('boost', 'hiss'), { isOutputBusy });
     await createRecognizer();
     listen();
   }
@@ -78,14 +79,6 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 3; // si la 1.ª transcripción no es una orden, se miran las otras
-    // Sesgo hacia las palabras del juego (Chrome reciente con reconocimiento en el dispositivo)
-    try {
-      if (typeof SpeechRecognitionPhrase === 'function' && 'phrases' in rec) {
-        rec.phrases = ['izquierda', 'derecha', 'pium', 'bomba', 'push'].map((w) => new SpeechRecognitionPhrase(w, 5));
-      }
-    } catch {
-      /* sin sesgo de frases */
-    }
     // Reconocimiento en el dispositivo si el navegador lo ofrece (menos latencia y sin enviar audio).
     try {
       if ('processLocally' in rec && typeof Rec.available === 'function') {
@@ -98,13 +91,15 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
 
     rec.onresult = (ev) => {
       networkErrors = 0;
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const res = ev.results[i];
-        const text = bestAlternative(res, matcher);
-        onTranscript(text, res.isFinal);
-        if (!enabled) continue;
-        for (const cmd of stream.push(i, text, res.isFinal)) onCommand(cmd);
-      }
+      // Chrome reparte lo que oye en trozos provisionales y los reacomoda mientras hablas
+      // («derecha» + «derecha» → «derecha derecha»). Contar por trozo perdía órdenes repetidas:
+      // se cuenta sobre el texto completo de la sesión, que solo crece.
+      const parts = [];
+      for (let i = 0; i < ev.results.length; i++) parts.push(bestAlternative(ev.results[i], matcher));
+      const last = ev.results[ev.results.length - 1];
+      if (last) onTranscript(parts[parts.length - 1], last.isFinal);
+      if (!enabled) return;
+      for (const cmd of stream.pushSession(parts.join(' '))) onCommand(cmd, 'voice');
     };
     rec.onerror = async (ev) => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
@@ -116,7 +111,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
         networkErrors++;
         if (!rec.processLocally && (await tryOnDevice())) return;
         onStatus('network');
-      } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
+      } else if (!['no-speech', 'aborted', 'phrases-not-supported'].includes(ev.error)) {
         onStatus('error', ev.error);
       }
     };

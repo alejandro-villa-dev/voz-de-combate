@@ -2,12 +2,13 @@
 // Adaptador local (localStorage) para el desarrollo. En la fase AWS se reemplaza por un
 // adaptador que llama a la API (API Gateway + Lambda + DynamoDB) con la misma interfaz.
 
+import { prefs } from '../consent.js';
 const KEY = 'vdc.scores';
 const MAX = 20;
 
 function readAll() {
   try {
-    const list = JSON.parse(localStorage.getItem(KEY) || '[]');
+    const list = JSON.parse(prefs.get(KEY) || '[]');
     return Array.isArray(list) ? list : [];
   } catch {
     return [];
@@ -50,7 +51,7 @@ export const localScores = {
     };
     const list = [...readAll(), entry].sort((a, b) => b.score - a.score || a.time - b.time).slice(0, MAX);
     try {
-      localStorage.setItem(KEY, JSON.stringify(list));
+      prefs.set(KEY, JSON.stringify(list));
     } catch {
       /* sin almacenamiento disponible */
     }
@@ -58,7 +59,7 @@ export const localScores = {
   },
 
   async clear() {
-    localStorage.removeItem(KEY);
+    prefs.remove(KEY);
   },
 };
 

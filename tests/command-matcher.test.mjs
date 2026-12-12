@@ -44,8 +44,9 @@ test('los parciales no cuentan dos veces la misma palabra', () => {
   const s = new CommandStream(m);
   assert.deepEqual(s.push(0, 'izq', false), ['left']);
   assert.deepEqual(s.push(0, 'izquierda', false), []);
-  assert.deepEqual(s.push(0, 'izquierda pi', false), []); // «pi» aún puede completarse
-  assert.deepEqual(s.push(0, 'izquierda pium', false), ['fire']);
+  assert.deepEqual(s.push(0, 'izquierda pi', false), ['fire']); // «pi» ya dispara: respuesta inmediata
+  assert.deepEqual(s.push(0, 'izquierda pium', false), []); // y no cuenta dos veces al completarse
+  assert.deepEqual(s.push(0, 'izquierda pium bo', false), []); // «bo» aún puede completarse
   assert.deepEqual(s.push(0, 'izquierda pium', true), []);
   assert.deepEqual(s.push(1, 'derecha derecha', true), ['right', 'right']);
 });
@@ -63,14 +64,14 @@ test('un índice reutilizado tras un final es una frase nueva (Android)', () => 
 test('basta un trozo de 3 letras de la orden («pim», «ium», «omba», «ushhh»…)', () => {
   const m = new CommandMatcher();
   const cases = {
-    fire: ['pium', 'pim', 'ium', 'piuuu', 'pin', 'piupiu'],
+    fire: ['pium', 'pim', 'ium', 'piuuu', 'pin', 'piupiu', 'piu', 'pío', 'PM', 'pi', 'Pium!', 'yum', 'iun'],
     bomb: ['bomba', 'omba', 'bommmba', 'bom', 'bumba'],
     boost: ['pushhh', 'ushhh', 'fushh', 'push', 'shhh'],
     left: ['izquierda', 'isquierda', 'quierda', 'esquierda', 'izq'],
     right: ['derecha', 'drecha', 'recha', 'dereja', 'dercha'],
   };
   for (const [cmd, words] of Object.entries(cases)) for (const w of words) assert.deepEqual(m.matchText(w), [cmd], w);
-  for (const w of ['de', 'que', 'pues', 'mucho', 'quiero', 'hola', 'juego', 'fuego', 'casa']) assert.deepEqual(m.matchText(w), [], w);
+  for (const w of ['de', 'que', 'pues', 'mucho', 'quiero', 'hola', 'juego', 'fuego', 'casa', 'um', 'pie']) assert.deepEqual(m.matchText(w), [], w);
 });
 
 test('palabra partida por el reconocedor: «de recha», «de echa», «bom ba»', () => {
@@ -79,4 +80,21 @@ test('palabra partida por el reconocedor: «de recha», «de echa», «bom ba»'
   assert.deepEqual(new CommandStream(m).push(0, 'de echa', true), ['right']);
   assert.deepEqual(new CommandStream(m).push(0, 'bom ba', true), ['bomb']);
   assert.deepEqual(new CommandStream(m).push(0, 'a la derecha pium', true), ['right', 'fire']);
+});
+
+test('«despegar» y sus trozos: despega, espegar, egar', () => {
+  const m = new CommandMatcher();
+  for (const w of ['despegar', 'Despega', 'espegar', 'egar', 'despeguen', 'DESPEGAAAR']) assert.deepEqual(m.matchText(w), ['launch'], w);
+  for (const w of ['llegar', 'pagar', 'pega']) assert.notDeepEqual(m.matchText(w), ['launch'], w);
+});
+
+test('órdenes repetidas no se pierden aunque Chrome reacomode los trozos de la frase', () => {
+  const s = new CommandStream(new CommandMatcher());
+  // Chrome: [«derecha»] → [«derecha», «derecha»] → [«derecha derecha»] → [«derecha derecha», «derecha»]
+  assert.deepEqual(s.pushSession('derecha'), ['right']);
+  assert.deepEqual(s.pushSession('derecha derecha'), ['right']);
+  assert.deepEqual(s.pushSession('derecha derecha'), []);
+  assert.deepEqual(s.pushSession('derecha derecha derecha'), ['right']);
+  assert.deepEqual(s.pushSession('derecha derecha derecha pium bom'), ['fire', 'bomb']);
+  assert.deepEqual(s.pushSession('derecha derecha derecha pium bomba'), []);
 });

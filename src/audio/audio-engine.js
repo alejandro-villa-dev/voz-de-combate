@@ -1,8 +1,9 @@
 // Motor de audio: un AudioContext con dos canales independientes (Música y Sonido).
 // Todo el audio del juego se sintetiza en tiempo real: no se descarga ningún archivo.
 
+import { prefs } from '../consent.js';
 const STORAGE_KEY = 'vdc.volumes';
-const DEFAULTS = { music: 0.5, sfx: 0.8 };
+const DEFAULTS = { music: 0.35, sfx: 0.8 }; // música baja por defecto: el micrófono la capta menos
 
 let ctx = null;
 let master = null;
@@ -11,7 +12,7 @@ let volumes = loadVolumes();
 
 function loadVolumes() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    const saved = JSON.parse(prefs.get(STORAGE_KEY) || '{}');
     return {
       music: clamp01(saved.music ?? DEFAULTS.music),
       sfx: clamp01(saved.sfx ?? DEFAULTS.sfx),
@@ -40,9 +41,31 @@ export async function unlockAudio() {
       g.connect(master);
       buses[name] = g;
     }
+    // Monitor de los efectos: el detector de soplido ignora el micrófono mientras suenan
+    sfxMonitor = ctx.createAnalyser();
+    sfxMonitor.fftSize = 512;
+    buses.sfx.connect(sfxMonitor);
   }
   if (ctx.state === 'suspended') await ctx.resume();
   return ctx;
+}
+
+let sfxMonitor = null;
+let sfxBuf = null;
+let sfxBusyUntil = 0;
+/**
+ * ¿Está sonando un efecto del juego (o acaba de sonar)? Sirve para no confundir explosiones,
+ * disparos o el impulso que salen por los parlantes con un «pushhh» del jugador.
+ */
+export function isSfxBusy() {
+  if (!sfxMonitor) return false;
+  sfxBuf ??= new Float32Array(sfxMonitor.fftSize);
+  sfxMonitor.getFloatTimeDomainData(sfxBuf);
+  let sum = 0;
+  for (let i = 0; i < sfxBuf.length; i++) sum += sfxBuf[i] * sfxBuf[i];
+  const now = performance.now();
+  if (Math.sqrt(sum / sfxBuf.length) > 0.01) sfxBusyUntil = now + 250; // + cola del eco de la sala
+  return now < sfxBusyUntil;
 }
 
 export function getContext() {
@@ -62,7 +85,7 @@ export function getVolume(name) {
 export function setVolume(name, value) {
   volumes[name] = clamp01(value);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(volumes));
+    prefs.set(STORAGE_KEY, JSON.stringify(volumes));
   } catch {
     /* almacenamiento no disponible: el volumen vale solo para esta sesión */
   }

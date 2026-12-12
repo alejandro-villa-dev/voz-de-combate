@@ -16,8 +16,16 @@
   <p><b>Voz de Combate no usa cookies</b>, ni propias ni de terceros, y no incluye publicidad ni herramientas de
     analítica o rastreo.</p>
 
+  <h2>Tu elección: Aceptar o Rechazar</h2>
+  <p>La primera vez que entras aparece un aviso con dos botones:</p>
+  <ul>
+    <li><b>Aceptar:</b> el juego guarda en tu navegador los datos de la tabla de abajo y activa la caché sin conexión.</li>
+    <li><b>Rechazar:</b> el juego funciona igual, pero esos datos solo viven en memoria y se pierden al cerrar la pestaña. Si antes habías aceptado, se borran los datos guardados y la caché.</li>
+  </ul>
+  <p>Puedes cambiar tu decisión cuando quieras con el botón <b>«Preferencias de almacenamiento»</b> al pie de la página del juego.</p>
+
   <h2>Almacenamiento local del navegador</h2>
-  <p>Para funcionar, el juego guarda algunos datos <b>solo en tu dispositivo</b> (<code>localStorage</code>).
+  <p>Si aceptas, el juego guarda estos datos <b>solo en tu dispositivo</b> (<code>localStorage</code>).
     No se envían a ningún servidor del proyecto.</p>
   <table>
     <thead><tr><th>Clave</th><th>Para qué sirve</th><th>Duración</th></tr></thead>
@@ -25,11 +33,11 @@
       <tr><td><code>vdc.volumes</code></td><td>Volumen de música y de efectos</td><td>Hasta que borres los datos del sitio</td></tr>
       <tr><td><code>vdc.scores</code></td><td>Tus 20 mejores puntuaciones (nombre de piloto, score, tiempo, dificultad, avión, fecha)</td><td>Hasta que borres los datos del sitio</td></tr>
       <tr><td><code>vdc.voiceAliases</code></td><td>Palabras aprendidas en la calibración de voz</td><td>Hasta que borres los datos del sitio</td></tr>
-      <tr><td><code>vdc.storageNotice</code></td><td>Recordar que ya viste este aviso</td><td>Hasta que borres los datos del sitio</td></tr>
+      <tr><td><code>vdc.consent</code></td><td>Recordar si aceptaste o rechazaste el almacenamiento (necesaria: se guarda en ambos casos)</td><td>Hasta que borres los datos del sitio</td></tr>
     </tbody>
   </table>
 
-  <h2>Caché sin conexión</h2>
+  <h2>Caché sin conexión (solo si aceptas)</h2>
   <p>Un <i>Service Worker</i> guarda en la caché de tu navegador el código y las imágenes del juego. Así carga más rápido
     y gasta menos datos móviles en las siguientes visitas. No contiene datos personales.</p>
 

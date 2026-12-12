@@ -138,7 +138,7 @@ tests/                     pruebas de la simulación, el matcher de voz y el blo
 ## Privacidad
 
 - El micrófono se usa **solo durante la partida** y la voz **no se graba ni se guarda**. En Chrome, el reconocimiento puede procesarse en servidores de Google.
-- **Sin cookies**, sin publicidad y sin analítica. Detalles en [legal/](legal/).
+- **Sin cookies**, sin publicidad y sin analítica. Un aviso permite **Aceptar** o **Rechazar** guardar puntuaciones, volúmenes y voz aprendida en el navegador; si rechazas, el juego funciona igual y no queda nada guardado. Detalles en [legal/](legal/).
 - **El repositorio no contiene credenciales, claves ni tokens** de AWS ni de ningún servicio.
 
 ## Recursos y autoría

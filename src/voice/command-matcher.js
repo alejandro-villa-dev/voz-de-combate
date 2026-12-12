@@ -24,8 +24,12 @@ export function normalize(text) {
 const BASE_ALIASES = {
   left: ['izquierda', 'isquierda', 'esquierda', 'izquierdo', 'isquierdo', 'quierda', 'izkierda', 'iskierda', 'squierda', 'izquier', 'izq'],
   right: ['derecha', 'drecha', 'derecho', 'dereča', 'direcha', 'derechas', 'erecha', 'dereja', 'derrecha'],
-  fire: ['pium', 'piu', 'pio', 'pium', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu'],
+  // «pium» y como suele escribirlo el reconocedor («PM», «pi», «pío», «Pío Pío», «yum»…)
+  fire: ['pium', 'piu', 'pio', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu',
+    'pm', 'pi', 'pim', 'pin', 'pium pium', 'pio pio', 'puim', 'pyum', 'yum', 'ium', 'iun', 'iu', 'piom', 'pion', 'pum pum', 'bim', 'fim'],
   bomb: ['bomba', 'bonba', 'bom', 'bum', 'bomb', 'pompa', 'bombas', 'vomba', 'bomva', 'boma', 'bumba', 'bomba bomba', 'omba', 'bon'],
+  // «despegar» (pantalla de historia): también sus trozos «despega», «espegar», «egar»
+  launch: ['despegar', 'despega', 'despeguen', 'despegue', 'despeguemos', 'espegar', 'espega', 'egar', 'despegamos'],
   boost: ['push', 'pushh', 'ush', 'fush', 'bush', 'puch', 'fuch', 'shh', 'sh', 'pus', 'fus', 'chu', 'shu'],
 };
 
@@ -33,14 +37,15 @@ const BASE_ALIASES = {
 // Se revisan en este orden; están elegidos para no chocar entre sí ni con palabras comunes.
 const FRAGMENTS = [
   ['boost', /sh|^[pfbv]?u(s|ch|x)$|^[pfbv]u(s|ch)h?[aeiou]?$/],
-  ['fire', /piu|ium|pim|biu|fiu|pyu|pew|bium|^p[iy][nmo]$|^[ptkb]iu|^pu[mn]$/],
+  ['fire', /piu|ium|pim|biu|fiu|pyu|pew|bium|^p[iy][nmo]$|^[ptkb]iu|^iu|^pi$|^pm$|^yum$/],
   ['bomb', /bom|omba|omb|umba|bonb|vomb|pomp|^bum|^bon$|^bomb/],
+  ['launch', /despeg|espeg|spega|^egar$|^despe/],
   ['left', /izq|isq|esq|zqu|squ|izk|isk|quierd|kierd|ierda|ierdo|^izqu/],
   ['right', /derech|drech|direch|rech|dereh|derej|reja$|^dere|^der[eaio]?c|^de?h?e?cha$/],
 ];
 
 // Palabras frecuentes que nunca deben disparar una orden aunque se parezcan.
-const STOP_WORDS = new Set(['de', 'que', 'pues', 'pero', 'por', 'para', 'pie', 'pio pio', 'bien', 'eso', 'esa', 'hecha', 'echa', 'era', 'iba', 'pon', 'bo', 'mucho', 'mucha', 'quiero', 'quieres', 'quiere']);
+const STOP_WORDS = new Set(['de', 'que', 'pues', 'pero', 'por', 'para', 'pie', 'bien', 'eso', 'esa', 'hecha', 'echa', 'era', 'iba', 'pon', 'bo', 'mucho', 'mucha', 'quiero', 'quieres', 'quiere']);
 
 // Prefijos seguros (palabras largas cortadas por el reconocedor a mitad de frase).
 const PREFIXES = [
@@ -77,7 +82,8 @@ export class CommandMatcher {
       const a = normalize(raw);
       if (!a || STOP_WORDS.has(a)) continue;
       this.exact.set(a, command);
-      if (!a.includes(' ') && a.length >= 4) this.fuzzy.push([a, command]);
+      // «despegar»: sus trozos cortos solo valen exactos (no confundir «pagar», «llegar»…)
+      if (!a.includes(' ') && a.length >= (command === 'launch' ? 7 : 4)) this.fuzzy.push([a, command]);
     }
   }
 
@@ -172,6 +178,16 @@ export class CommandStream {
       this.finalText.set(resultIndex, words.join(' '));
     }
     return out;
+  }
+
+  /**
+   * Texto completo de la sesión de reconocimiento (todos los resultados unidos, finales y
+   * provisionales). Las palabras ya contadas no se vuelven a contar aunque Chrome reacomode
+   * los trozos; la última palabra, si aún no es una orden, espera a completarse.
+   * @returns {string[]} órdenes nuevas
+   */
+  pushSession(text) {
+    return this.push('session', text, false);
   }
 
   reset() {

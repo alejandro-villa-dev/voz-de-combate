@@ -76,9 +76,12 @@ export function createVoiceCheck(root, voice, onPassed) {
     isRunning: () => running,
 
     /** Orden reconocida por el reconocedor o el detector de siseo. */
-    onCommand(cmd) {
+    onCommand(cmd, source) {
       if (!running || performance.now() < quietUntil) return;
       const step = CHECK_STEPS[stepIdx];
+      // El detector de soplido solo cuenta en su paso: así no tapa lo que se está diciendo
+      if (source === 'hiss' && step.cmd !== 'boost') return;
+      if (!CHECK_STEPS.some((s) => s.cmd === cmd)) return; // «despegar» no es parte de la prueba
       if (cmd === step.cmd) advance(`✔ ¡Entendido: ${step.word}!`);
       else heard.textContent = `Eso sonó a «${CHECK_STEPS.find((s) => s.cmd === cmd)?.word}». ${step.hint}.`;
     },
