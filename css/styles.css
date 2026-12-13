@@ -194,7 +194,8 @@ a { color: var(--gold); }
 }
 .chip.is-selected { background: var(--gold); color: #1a1205; border-color: var(--gold); }
 
-.voice-help { font-size: 3.3cqw; margin: 2cqw 0 0; opacity: 0.9; }
+.voice-help { font-size: 3.1cqw; margin: 1cqw 0 0; opacity: 0.9; }
+.voice-help p { margin: 0 0 1cqw; }
 .voice-help b { color: var(--gold); }
 
 .credits { margin-top: auto; display: grid; gap: 1.2cqw; font-size: 3.1cqw; }
@@ -645,3 +646,33 @@ a { color: var(--gold); }
 /* Avión iluminado por voz («izquierda» / «derecha») */
 .plane-card.is-focus { border-color: var(--gold); box-shadow: 0 0 0 0.6cqw rgba(255, 196, 0, 0.35); transform: translateY(-0.5cqw); }
 @keyframes start-blink { to { opacity: 0.45; } }
+
+/* ---------- Cuenta (Cognito) en «Mejores puntuaciones» ---------- */
+.account { display: flex; flex-direction: column; align-items: center; gap: 1.6cqw; }
+.account__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 2cqw; }
+.account__actions .btn[hidden] { display: none; }
+.overlay .account__actions .btn { width: auto; }
+.account--results { margin-top: 1cqw; }
+
+/* Menú principal compacto (cabe con la cuenta y la ayuda de voz sobre la barra de voz) */
+.screen--menu { gap: 2cqw; padding-top: 4cqw; padding-bottom: 21cqw !important; overflow-y: auto; }
+.screen--menu .menu-icon { width: 14cqw; height: 14cqw; margin: 0 0 -2cqw; }
+.screen--menu .logo { margin-top: 1cqw; font-size: 10cqw; }
+.screen--menu .logo span { font-size: 11.5cqw; }
+.screen--menu .menu { gap: 2cqw; margin-top: 1cqw; }
+.screen--menu .menu .btn { padding: 2.4cqw 4cqw; }
+.screen--menu .voice-help { font-size: 2.9cqw; }
+.screen--menu .credits { font-size: 2.6cqw; gap: 0.6cqw; }
+.account--menu .small { font-size: 2.9cqw; }
+
+/* Resultados compactos: con el guardado y la cuenta todo cabe sin cortarse (y si no, se desplaza) */
+[data-overlay="results"] { justify-content: safe center; gap: 1.6cqw; padding: 4cqw 6cqw 5cqw; overflow-y: auto; }
+[data-overlay="results"] .result-title { font-size: 8cqw; }
+[data-overlay="results"].is-victory .result-title { font-size: 10cqw; }
+[data-overlay="results"] .result-label { margin-top: 0.5cqw; }
+[data-overlay="results"] .result-score b { font-size: 10cqw; }
+[data-overlay="results"] .small, [data-overlay="results"] .result-sub { font-size: 3cqw; margin: 0; }
+[data-overlay="results"] > .btn { padding: 1.8cqw 3cqw; font-size: 3.8cqw; }
+[data-overlay="results"] .save-score { gap: 1.2cqw; font-size: 3.2cqw; }
+[data-overlay="results"] .save-score input { padding-block: 1.2cqw; }
+[data-overlay="results"] .save-score .btn { padding: 1.8cqw 3cqw; font-size: 3.8cqw; }

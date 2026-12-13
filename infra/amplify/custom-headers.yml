@@ -5,11 +5,13 @@
 #   Worker propio); no habilitan eval() de JavaScript.
 # - El juego no se puede incrustar en otras páginas (frame-ancestors / X-Frame-Options).
 # - El micrófono solo lo puede pedir el propio juego; cámara, ubicación y pagos, nadie.
+# - connect-src: además del propio juego, solo el dominio de inicio de sesión de Cognito (canje del
+#   código por la sesión). La API del ranking se agregará aquí cuando exista.
 customHeaders:
   - pattern: '**'
     headers:
       - key: 'Content-Security-Policy'
-        value: "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+        value: "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://us-east-2efthlhxh2.auth.us-east-2.amazoncognito.com; worker-src 'self' blob:; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
       - key: 'Strict-Transport-Security'
         value: 'max-age=31536000; includeSubDomains'
       - key: 'X-Content-Type-Options'

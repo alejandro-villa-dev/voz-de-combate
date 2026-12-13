@@ -78,6 +78,7 @@ export function createGame({ difficulty = 'normal', missions, stage, skipIntro =
     bombReadyAt: 0,
     bombsLeft: BOMB.start,
     doubleLevel: 0, // 0 = disparo central · 1 = por ambas alas · 2 = alas + balas azules rápidas
+    extraShots: 0, // disparos extra por ráfaga (doble disparo azul y los siguientes)
     items: [],
     itemQueue: itemSchedule(list[0]),
     bullets: [],
@@ -179,8 +180,10 @@ function fire(g) {
 
 function startBurst(g, at) {
   const w = g.weapon;
+  const shots = WEAPON.shotsPerBurst + g.extraShots;
   w.burstStart = at;
-  w.shotsLeft = WEAPON.shotsPerBurst;
+  w.shotsLeft = shots;
+  w.burstEnd = at + shots * (WEAPON.burstDuration / WEAPON.shotsPerBurst); // mismo ritmo: la ráfaga dura más
   w.nextShot = at;
 }
 
@@ -200,9 +203,9 @@ function updateWeapon(g, dt) {
     w.shotsLeft -= 1;
     w.nextShot += WEAPON.burstDuration / WEAPON.shotsPerBurst;
   }
-  if (w.queue > 0 && w.shotsLeft === 0 && g.clock >= w.burstStart + WEAPON.burstDuration) {
+  if (w.queue > 0 && w.shotsLeft === 0 && g.clock >= w.burstEnd) {
     w.queue -= 1;
-    if (w.queue > 0) startBurst(g, w.burstStart + WEAPON.burstDuration);
+    if (w.queue > 0) startBurst(g, w.burstEnd);
   }
   if (w.queue === 0 && w.ammo < WEAPON.charges) {
     if (!w.reloading) {
@@ -437,7 +440,12 @@ function pickItem(g, kind) {
   g.itemPoints += ITEMS.points;
   g.itemsTaken += 1;
   if (kind === 'bombas') g.bombsLeft = Math.min(BOMB.max, g.bombsLeft + 1);
-  else if (kind === 'doble') g.doubleLevel = Math.min(2, g.doubleLevel + 1); // ya azul: no cambia nada
+  else if (kind === 'doble') {
+    if (g.doubleLevel < 2) {
+      g.doubleLevel += 1;
+      if (g.doubleLevel === 2) g.extraShots = ITEMS.blueExtraShots; // azul: +2 disparos por ráfaga
+    } else g.extraShots = Math.min(ITEMS.maxExtraShots, g.extraShots + 1); // cada doble más: +1
+  }
   else if (kind === 'vida') {
     g.lives = Math.min(MAX_LIVES, g.lives + 1);
     g.events.push('lifeUp');

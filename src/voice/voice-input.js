@@ -87,11 +87,13 @@ export function isSpeechSupported() {
  * @param {(cmd:string, source:'voice'|'hiss')=>void} o.onCommand
  * @param {(status:string, detail?:string)=>void} [o.onStatus] off|requesting|listening|denied|unsupported|error
  * @param {(text:string, isFinal:boolean)=>void} [o.onTranscript] texto oído (depuración y calibración)
+ * @param {()=>Promise<void>|void} [o.onMicOpen] se llama al abrir el micrófono (con el micrófono activo, Chrome
+ *   deja encender el sonido sin que el jugador toque nada: aquí se prepara el AudioContext)
  * @param {()=>boolean} [o.voskGameMode] fuera del combate, ¿usar igual la lista de órdenes de combate? (prueba de voz)
  * @param {()=>AudioContext|null} [o.getAudioContext]
  * @param {(info:string)=>void} [o.onGate] órdenes descartadas por el filtro de voz cercana (depuración)
  */
-export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, onGate = () => {}, getAudioContext = () => null, isOutputBusy = () => false, inCombat = () => false, voskGameMode = () => false, lang = 'es-MX' }) {
+export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, onGate = () => {}, getAudioContext = () => null, isOutputBusy = () => false, inCombat = () => false, voskGameMode = () => false, onMicOpen = () => {}, lang = 'es-MX' }) {
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let matcher = new CommandMatcher(loadPersonalAliases());
   let stream = new CommandStream(matcher);
@@ -170,6 +172,11 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     log.info('Micrófono abierto:', micStream.getAudioTracks()[0]?.label || '(sin nombre)');
     active = true;
     watchMic();
+    try {
+      await onMicOpen();
+    } catch {
+      /* sin sonido del juego: la voz sigue funcionando */
+    }
     const ctx = getAudioContext();
     buildHiss();
     await buildFilter();

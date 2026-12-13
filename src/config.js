@@ -1,7 +1,7 @@
 // Configuración central del juego. Los valores son ajustables durante las pruebas.
 
 /** Versión del juego (se muestra en el menú; historial en CHANGELOG.md). */
-export const GAME_VERSION = '1.2.0';
+export const GAME_VERSION = '1.3.0';
 
 export const VIEW = {
   width: 540, // resolución lógica del marco 9:16 completo
@@ -44,7 +44,8 @@ export const BOMB = {
 
 // Ítems que caen durante las misiones. Cada uno suma ITEMS.points (se agregan al final, fuera de la fórmula).
 //  - bombas: +1 bomba (hasta BOMB.max)
-//  - doble: 1.ª vez dispara por ambas alas; 2.ª vez balas azules y más rápidas; después ya no cambia nada
+//  - doble: 1.ª vez dispara por ambas alas; 2.ª vez balas azules y más rápidas + 2 disparos extra por
+//    ráfaga (6 → 8); cada doble siguiente suma 1 disparo extra más (hasta ITEMS.maxExtraShots)
 //  - vida: +1 vida (hasta MAX_LIVES)
 export const ITEMS = {
   points: 200,
@@ -54,6 +55,8 @@ export const ITEMS = {
   speed: 110, // px/s hacia abajo
   wingOffset: 18, // px desde el centro del avión a cada ala
   blueSpeedMul: 1.25, // balas azules: un poco más rápidas
+  blueExtraShots: 2, // disparos extra por ráfaga al volverse azul
+  maxExtraShots: 6, // tope de disparos extra (ráfagas de hasta 12)
 };
 
 // Aviones jugables (sprites 2D renderizados desde los modelos 3D).
@@ -178,3 +181,15 @@ export const MISSIONS = WORLDS.flatMap((w) =>
 export function finalScore({ killPoints, totalTime, world }) {
   return Math.round(killPoints * Math.floor(totalTime) * world);
 }
+
+// Amazon Cognito: registro e inicio de sesión para el ranking mundial (región us-east-2).
+// Son datos PÚBLICOS por diseño (identifican el grupo de usuarios y la app; no dan acceso a la
+// cuenta de AWS). No hay «client secret»: la app es de tipo página web (PKCE).
+// domain: dominio de la página de inicio de sesión de Cognito (Branding → Domain). Vacío = login apagado.
+export const AUTH = {
+  region: 'us-east-2',
+  userPoolId: 'us-east-2_EftHLHXh2',
+  clientId: '21hts77lpmfnd2b6cklb29gget',
+  domain: 'https://us-east-2efthlhxh2.auth.us-east-2.amazoncognito.com', // sin «/» final
+  scopes: 'openid email',
+};

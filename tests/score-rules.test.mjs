@@ -22,6 +22,9 @@ test('ranking: se rechaza un score inventado o que no coincide con sus partes', 
   assert.equal(validateScore({ ...real, killPoints: 9805 }).ok, false, 'los enemigos dan múltiplos de 10');
   assert.equal(validateScore({ ...real, itemPoints: 50 }).ok, false, 'los ítems valen 200');
   assert.equal(validateScore({ ...real, itemPoints: 200 * 100 }).reason, 'demasiados ítems');
+  // Modo de juego: solo voz, teclado o voz/teclado (sin modo = puntuación anterior a la 1.3)
+  for (const mode of ['voz', 'teclado', 'voz-teclado', undefined]) assert.equal(validateScore({ ...real, mode }).ok, true, String(mode));
+  assert.equal(validateScore({ ...real, mode: '<b>hack</b>' }).reason, 'modo de juego');
 });
 
 test('ranking: no se puede llegar al mundo 3 en pocos segundos ni jugar horas en una misión', () => {
@@ -75,5 +78,19 @@ test('ranking local: guarda el score recalculado, ignora el que llega y descarta
     'use strict';
     localScores.save = async () => null;
   }, TypeError);
+  await localScores.clear();
+});
+
+test('ranking local: guarda el modo de juego y las puntuaciones anteriores (sin modo) siguen valiendo', async () => {
+  await localScores.clear();
+  const saved = await localScores.save({ ...real, name: 'Leo', mode: 'voz-teclado' });
+  assert.equal(saved.mode, 'voz-teclado');
+  assert.equal(isGenuine(saved), true);
+  assert.equal(isGenuine({ ...saved, mode: 'voz' }), false, 'cambiar el modo a mano rompe el sello');
+  const old = { ...saved };
+  delete old.mode;
+  old.seal = sealOf(old); // una puntuación guardada con la versión 1.2
+  assert.equal(isGenuine(old), true);
+  assert.equal(await localScores.save({ ...real, name: 'X', mode: 'trampa' }), null);
   await localScores.clear();
 });

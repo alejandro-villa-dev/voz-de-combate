@@ -2,10 +2,19 @@
 
 La versión actual se ve abajo del menú principal y en la consola del navegador.
 
-## Sin publicar
+## 1.3.0 — 13 de diciembre de 2026 (sin publicar en AWS)
 
+- **Sin ningún toque al empezar:** al terminar la carga el micrófono se enciende solo y se pasa directo al menú. Con el micrófono activo Chrome también deja encender el sonido. La primera vez el navegador pregunta si permite el micrófono. Si no se puede, la pantalla de inicio explica qué pasó y ofrece un toque como respaldo.
+- **Registro e inicio de sesión con Amazon Cognito** (para el ranking mundial):
+  - página de Cognito con PKCE, sin librerías y sin contraseñas en el juego;
+  - los tokens solo en memoria, nunca en pantalla;
+  - en el menú principal, en «Mejores puntuaciones» y en los resultados («regístrate o inicia sesión para que tu próxima puntuación se guarde en el ranking mundial»);
+  - por voz: «iniciar sesión», «entrar», «registrarme», «crear cuenta», «cerrar sesión».
+- El menú explica qué decir en los menús y en la partida.
+- **Disparo doble:** la 2.ª vez (azul) suma **2 disparos** a cada ráfaga (6 → 8); cada doble siguiente suma **1 más**, hasta 12.
+- **Modo de juego en el ranking:** columna «Modo» con **Voz**, **Teclado** o **Voz/Teclado**, según cómo se jugó la partida. Las puntuaciones anteriores siguen valiendo.
 - Los nombres de los jugadores solo aceptan letras, números, espacio y guiones (como el ranking). Los nombres guardados también se limpian.
-- El formulario para guardar la puntuación rechaza en pantalla los caracteres no permitidos.
+- Resultados y menú principal compactos para que todo quepa en pantalla.
 
 ## 1.2.0 — 12 de diciembre de 2026
 

@@ -345,10 +345,40 @@ test('disparo doble: 1.º por ambas alas, 2.º azul y más rápido, 3.º no camb
   command(g, 'fire');
   run(g, STEP);
   assert.ok(g.bullets.length === 2 && g.bullets.every((b) => b.blue && b.speed > normalSpeed), 'azules y más rápidas');
+  assert.equal(g.extraShots, 2, 'azul: +2 disparos por ráfaga');
   dropItem(g, 'doble');
   run(g, STEP);
   assert.equal(g.doubleLevel, 2);
-  assert.equal(g.itemPoints, 3 * ITEMS.points, 'cada ítem suma 200 aunque no cambie nada');
+  assert.equal(g.extraShots, 3, 'cada doble más: +1 disparo');
+  assert.equal(g.itemPoints, 3 * ITEMS.points);
+});
+
+test('disparo doble: la ráfaga azul tiene 6 + extra disparos al mismo ritmo, con tope', () => {
+  const g = game();
+  g.lives = 99;
+  // Disparos de una ráfaga completa (cuenta los eventos «shot», no las balas: el doble saca 2 por disparo)
+  const shotsOf = () => {
+    run(g, 3); // recarga completa
+    g.events.length = 0;
+    command(g, 'fire');
+    run(g, 3); // sin más órdenes: la ráfaga termina
+    return g.events.filter((e) => e === 'shot').length;
+  };
+  assert.equal(shotsOf(), 6);
+  for (let i = 0; i < 2; i++) {
+    dropItem(g, 'doble');
+    run(g, STEP);
+  }
+  assert.equal(shotsOf(), 8, 'azul: 6 + 2');
+  dropItem(g, 'doble');
+  run(g, STEP);
+  assert.equal(shotsOf(), 9, 'otro doble: +1');
+  for (let i = 0; i < 10; i++) {
+    dropItem(g, 'doble');
+    run(g, STEP);
+  }
+  assert.equal(g.extraShots, ITEMS.maxExtraShots);
+  assert.equal(shotsOf(), 6 + ITEMS.maxExtraShots, 'con tope');
 });
 
 test('la puntuación se toma al pasar misión/mundo, al ganar y al perder las 3 vidas', () => {

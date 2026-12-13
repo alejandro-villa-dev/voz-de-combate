@@ -80,3 +80,13 @@ test('Vosk: la lista del menú incluye las palabras de los menús; la de combate
   assert.equal(new Set(menu).size, menu.length); // sin repetidas
   assert.equal(menu.at(-1), '[unk]');
 });
+
+test('cuenta: iniciar sesión, registrarme y cerrar sesión', () => {
+  assert.deepEqual(matchMenu('iniciar sesión'), [{ intent: 'login' }]);
+  assert.equal(first('entrar')?.intent, 'login');
+  assert.equal(first('registrarme')?.intent, 'signup');
+  assert.equal(first('crear cuenta')?.intent, 'signup');
+  assert.deepEqual(matchMenu('cerrar sesión'), [{ intent: 'logout' }]);
+  assert.equal(first('cerrar'), null); // «cerrar» solo no hace nada
+  assert.equal(first('salir')?.intent, 'quit'); // «salir» sigue siendo salir del menú
+});

@@ -46,13 +46,13 @@
       <p class="small">La primera vez descarga el reconocimiento de voz (unos 45 MB). Las siguientes, carga al instante.</p>
     </section>
 
-    <!-- INICIO: el navegador exige un toque o una tecla antes de usar el micrófono y el sonido -->
+    <!-- INICIO: se enciende el micrófono solo (sin tocar nada). Solo si el navegador no lo permite,
+         se pide un toque o una tecla como respaldo -->
     <section class="screen screen--start" data-screen="start" hidden>
       <img class="menu-icon" src="assets/icons/icon-192.png" alt="" width="96" height="96">
       <h1 class="logo">VOZ DE<br><span>COMBATE</span></h1>
-      <p class="start-cta">Toca la pantalla o presiona cualquier tecla para empezar</p>
-      <p class="small">Es el único toque del juego: el navegador lo pide antes de usar el micrófono y el sonido.
-        Después, todo se maneja con la voz (menús incluidos).</p>
+      <p class="start-cta" data-start-cta>Activando el micrófono…</p>
+      <p class="small" data-start-hint>Si el navegador te pregunta, elige «Permitir»: todo el juego se maneja con la voz, menús incluidos.</p>
     </section>
 
     <!-- MENÚ PRINCIPAL -->
@@ -65,7 +65,19 @@
         <button class="btn" data-action="scores">Mejores puntuaciones</button>
         <button class="btn" data-action="settings">Ajustes</button>
       </nav>
-      <p class="voice-help">Di <b>«izquierda»</b>, <b>«derecha»</b>, <b>«pium»</b> (o «disparar», «fuego»), <b>«bomba»</b> o sopla <b>«pushhh»</b></p>
+      <!-- Cuenta (Amazon Cognito): registro e inicio de sesión para el ranking mundial -->
+      <div class="account account--menu" data-account hidden>
+        <p class="small" data-account-status aria-live="polite"></p>
+        <div class="account__actions">
+          <button class="btn btn--small btn--primary" data-action="sign-in">Iniciar sesión</button>
+          <button class="btn btn--small" data-action="sign-up">Registrarme</button>
+          <button class="btn btn--small btn--link" data-action="sign-out" hidden>Cerrar sesión</button>
+        </div>
+      </div>
+      <div class="voice-help">
+        <p><b>En los menús</b> di <b>«jugar»</b>, <b>«puntuaciones»</b>, <b>«ajustes»</b>, <b>«iniciar sesión»</b>, <b>«registrarme»</b> o <b>«volver»</b>.</p>
+        <p><b>En la partida</b> di <b>«izquierda»</b>, <b>«derecha»</b>, <b>«pium»</b> (o «disparar», «fuego»), <b>«bomba»</b>, sopla <b>«pushhh»</b> y <b>«pausa»</b>.</p>
+      </div>
       <footer class="credits">
         <p>Proyecto para la <b>Hackathon AWS desde Cero</b> de <b>Código Facilito</b> (diciembre 2026).</p>
         <p class="small">No es un producto oficial de Código Facilito ni de AWS.</p>
@@ -156,12 +168,21 @@
       <h2>Mejores 20</h2>
       <div class="scores-wrap">
         <table class="scores">
-          <thead><tr><th>#</th><th>Piloto</th><th>Score</th><th>Tiempo</th><th>Misión</th></tr></thead>
+          <thead><tr><th>#</th><th>Piloto</th><th>Score</th><th>Tiempo</th><th>Misión</th><th>Modo</th></tr></thead>
           <tbody data-scores></tbody>
         </table>
         <p class="empty" data-scores-empty hidden>Todavía no hay puntuaciones. ¡Sé el primero!</p>
       </div>
       <p class="small">Guardadas en este navegador. El ranking en línea llegará con AWS.</p>
+      <!-- Cuenta (Amazon Cognito): registro e inicio de sesión para el ranking mundial -->
+<div class="account" data-account hidden>
+        <p class="small" data-account-status aria-live="polite"></p>
+        <div class="account__actions">
+          <button class="btn btn--small btn--primary" data-action="sign-in">Iniciar sesión</button>
+          <button class="btn btn--small" data-action="sign-up">Registrarme</button>
+          <button class="btn btn--small btn--link" data-action="sign-out" hidden>Cerrar sesión</button>
+        </div>
+      </div>
       <button class="btn" data-action="menu">Volver</button>
     </section>
 
@@ -248,7 +269,16 @@
         <button class="btn btn--primary" data-action="replay">Jugar de nuevo</button>
         <button class="btn" data-action="scores">Mejores puntuaciones</button>
         <button class="btn" data-action="quit">Menú principal</button>
-        <p class="small voice-hint">Di «otra vez», «guardar», «puntuaciones» o «salir»</p>
+        <!-- Cuenta: sin sesión, la próxima puntuación no puede ir al ranking mundial -->
+        <div class="account account--results" data-account data-account-context="results" hidden>
+          <p class="small" data-account-status aria-live="polite"></p>
+          <div class="account__actions">
+            <button class="btn btn--small btn--primary" data-action="sign-in">Iniciar sesión</button>
+            <button class="btn btn--small" data-action="sign-up">Registrarme</button>
+            <button class="btn btn--small btn--link" data-action="sign-out" hidden>Cerrar sesión</button>
+          </div>
+        </div>
+        <p class="small voice-hint" data-results-hint>Di «otra vez», «guardar», «puntuaciones» o «salir»</p>
       </div>
     </section>
 
@@ -287,7 +317,7 @@
       <ul class="info__list">
         <li><b>3 mundos, 6 misiones</b> de 3 minutos: Tierra, Mar y Espacio. A los 2:50 llega el jefe.</li>
         <li><b>5 vidas</b>; cada una aguanta 3 disparos y el avión se pone rojo. El medallón verde <b>+1</b> te da una vida extra.</li>
-        <li><b>Ítems</b> (+200 pts): <img src="assets/sprites/items/bombas.webp" alt="" width="18" height="18"> recarga de bombas y <img src="assets/sprites/items/doble.webp" alt="" width="18" height="18"> doble disparo (dos veces: balas azules) y <img src="assets/sprites/items/vida.webp" alt="" width="18" height="18"> vida extra.</li>
+        <li><b>Ítems</b> (+200 pts): <img src="assets/sprites/items/bombas.webp" alt="" width="18" height="18"> recarga de bombas y <img src="assets/sprites/items/doble.webp" alt="" width="18" height="18"> doble disparo (2.ª vez: balas azules y 2 disparos más por ráfaga; luego +1 cada uno) y <img src="assets/sprites/items/vida.webp" alt="" width="18" height="18"> vida extra.</li>
         <li><b>Score</b> = puntos por enemigos × tiempo de juego × mundo + ítems. Se guardan las 20 mejores.</li>
       </ul>
       <p class="info__tip"><b>Consejo:</b> usa audífonos y baja la música en Ajustes. Así el micrófono solo te escucha a ti y no al juego ni al ventilador.</p>

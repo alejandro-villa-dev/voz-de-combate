@@ -19,7 +19,9 @@ const FIELDS = ['name', 'score', 'killPoints', 'itemPoints', 'time', 'difficulty
 
 /** Sello de 64 bits (dos FNV-1a de 32 bits) sobre los datos de la puntuación. */
 export function sealOf(entry) {
-  const text = `vdc|${FIELDS.map((k) => String(entry[k] ?? '')).join('|')}`;
+  // El modo de juego (versión 1.3) entra al sello solo si existe: las puntuaciones anteriores siguen valiendo
+  const keys = entry.mode == null ? FIELDS : [...FIELDS, 'mode'];
+  const text = `vdc|${keys.map((k) => String(entry[k] ?? '')).join('|')}`;
   let a = 0x811c9dc5;
   let b = 0x01000193 ^ 0x5bd1e995;
   for (let i = 0; i < text.length; i++) {
@@ -74,7 +76,7 @@ export const localScores = {
    * Guarda una puntuación. El score se recalcula aquí desde sus partes (no se usa el que llega).
    * @returns {Promise<object|null>} la entrada guardada, o null si la puntuación no es válida
    */
-  async save({ name, killPoints, itemPoints, time, difficulty, plane, mission }) {
+  async save({ name, killPoints, itemPoints, time, difficulty, plane, mission, mode = 'voz' }) {
     const parts = {
       killPoints: Math.floor(killPoints),
       itemPoints: Math.floor(itemPoints),
@@ -82,6 +84,7 @@ export const localScores = {
       difficulty,
       plane,
       mission,
+      mode,
     };
     const v = validateScore(parts);
     if (!v.ok) return null;

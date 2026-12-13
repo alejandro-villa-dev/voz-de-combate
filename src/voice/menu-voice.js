@@ -25,6 +25,8 @@ const WORDS = {
   delete: ['borrar', 'borra', 'borralo', 'eliminar', 'elimina', 'quitar', 'quita', 'orrar'],
   who: ['jugador', 'usuario', 'piloto', 'ugador', 'jugadora', 'usuaria'],
   players: ['jugadores', 'usuarios', 'pilotos', 'ugadores'],
+  login: ['iniciar', 'inicia', 'sesion', 'entrar', 'ingresar', 'login'],
+  signup: ['registrarme', 'registrar', 'registrarse', 'registro', 'registrame'],
 };
 const NUMBERS = {
   uno: 1, un: 1, una: 1, primero: 1, primer: 1, '1': 1,
@@ -129,6 +131,25 @@ export function matchMenu(text) {
     }
     if (intent === 'players') continue;
     // «de nuevo», «otra vez» → otra vez; «nuevo juego» / «juego nuevo» → jugar
+    // «cerrar sesión» → salir de la cuenta («cerrar» solo no hace nada)
+    if (['cerrar', 'cerar', 'cierra', 'ciera', 'cierre', 'ciere'].includes(w)) { // normalize junta letras repetidas
+      if (wordIntent(words[i + 1] ?? '') === 'login') {
+        push({ intent: 'logout' });
+        i++;
+      }
+      continue;
+    }
+    // «iniciar sesión» / «crear cuenta» = una sola intención
+    if (intent === 'login' && wordIntent(words[i + 1] ?? '') === 'login') {
+      push({ intent: 'login' });
+      i++;
+      continue;
+    }
+    if (w === 'crear' && words[i + 1] === 'cuenta') {
+      push({ intent: 'signup' });
+      i++;
+      continue;
+    }
     if (w === 'de' && words[i + 1] === 'nuevo') {
       push({ intent: 'again' });
       i++;

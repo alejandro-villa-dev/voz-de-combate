@@ -24,6 +24,10 @@ export const LIMITS = {
   nameMax: 12,
 };
 
+/** Cómo se jugó la partida: solo voz, solo teclado o ambos. */
+export const INPUT_MODES = ['voz', 'teclado', 'voz-teclado'];
+export const INPUT_MODE_LABEL = { voz: 'Voz', teclado: 'Teclado', 'voz-teclado': 'Voz/Teclado' };
+
 const isInt = (v) => Number.isInteger(v) && v >= 0 && Number.isSafeInteger(v);
 
 /**
@@ -45,6 +49,7 @@ export function validateScore(e) {
 
   if (!Object.hasOwn(DIFFICULTY, e.difficulty)) return { ok: false, reason: 'dificultad' };
   if (!PLANES.some((p) => p.id === e.plane)) return { ok: false, reason: 'avión' };
+  if (e.mode != null && !INPUT_MODES.includes(e.mode)) return { ok: false, reason: 'modo de juego' };
 
   // Tiempo: para llegar a la misión N hay que haber superado las anteriores (cada una dura al menos 2:50)
   if (time < idx * LIMITS.minMissionSeconds) return { ok: false, reason: 'demasiado rápido' };

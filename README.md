@@ -42,11 +42,11 @@ No hace falta pronunciar perfecto: basta con que se entiendan **al menos 3 letra
 
 ### Los menús también se manejan con la voz (versión 1.2)
 
-Solo hace falta **un toque o una tecla** al abrir el juego: Chrome lo exige antes de usar el micrófono y el sonido. Después, todo se maneja con la voz. Una barra abajo de cada pantalla dice qué decir y muestra lo que entendió el juego.
+**No hace falta tocar nada** (desde la versión 1.3): al terminar la carga el micrófono se enciende solo; la primera vez el navegador pregunta si lo permites. Con el micrófono activo, Chrome también deja encender el sonido. Desde ahí, todo se maneja con la voz. Una barra abajo de cada pantalla dice qué decir y muestra lo que entendió el juego.
 
 | Pantalla | Di… |
 | --- | --- |
-| Menú | **«jugar»** (también «ugar», «juar», «uar», «juego nuevo»), **«puntuaciones»** («mejores puntuaciones», «top»), **«ajustes»** («configuración») |
+| Menú | **«jugar»** (también «ugar», «juar», «uar», «juego nuevo»), **«puntuaciones»** («mejores puntuaciones», «top»), **«ajustes»** («configuración»), **«iniciar sesión»**, **«registrarme»**, **«cerrar sesión»** |
 | Jugadores | **«jugador uno»** (dos, tres), **«dos jugadores»**, **«volver»** |
 | Aviones | **«izquierda»** / **«derecha»** para mirar, **«elegir»** para despegar |
 | Ajustes | **«borrar usuario uno»** (dos, tres) y luego **«sí»** o **«no»** |
@@ -93,13 +93,14 @@ En combate, **«para»** y **«parar»** disparan y no pausan: el reconocedor su
 - **Enemigos:** mueren con 2–3 disparos. Naves 100 pts, barcos 70, tanques 50 y edificios 30. Lo terrestre destruido deja un cráter.
 - **Ítems** (por misión caen 5 recargas de bombas, 4 dobles disparos y 2 vidas extra; cada uno suma **200 pts**):
   - <img src="assets/sprites/items/bombas.webp" width="20" alt=""> **Recarga de bombas:** +1 bomba (máximo 3).
-  - <img src="assets/sprites/items/doble.webp" width="20" alt=""> **Doble disparo:** la 1.ª vez disparas por ambas alas; la 2.ª, las balas se vuelven azules y un poco más rápidas. Después ya no cambia nada.
+  - <img src="assets/sprites/items/doble.webp" width="20" alt=""> **Doble disparo:** la 1.ª vez disparas por ambas alas; la 2.ª, las balas se vuelven azules, un poco más rápidas y cada ráfaga suma **2 disparos** (8 en vez de 6); cada doble siguiente suma **1 disparo más** (hasta 12).
   - <img src="assets/sprites/items/vida.webp" width="20" alt=""> **Vida extra:** +1 vida (máximo 9).
 - **Score final** = puntos por enemigos × tiempo total de juego (s) × número de mundo alcanzado + puntos de ítems. Se guardan las **20 mejores**.
 - **La puntuación se toma** al pasar cada misión y cada mundo, al terminar el juego y al perder todas las vidas. Si sales desde la pausa, cuenta la última puntuación tomada.
 - **4 aviones** a elegir: Avión Azul, Halcón Gris, Ala Nocturna y Flecha Negra.
 - Una sola dificultad (la versión 1.2 quitó «Difícil»), micrófono al **130 %** por defecto y volúmenes de **Música** y **Sonido** por separado.
-- Versión actual: **1.2.0** (se ve abajo del menú). Historial en [CHANGELOG.md](CHANGELOG.md).
+- El ranking muestra el **modo de juego** de cada partida: **Voz**, **Teclado** o **Voz/Teclado**.
+- Versión actual: **1.3.0** (se ve abajo del menú). Historial en [CHANGELOG.md](CHANGELOG.md).
 
 ## Cómo funciona
 

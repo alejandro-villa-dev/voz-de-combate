@@ -38,7 +38,8 @@ const PAUSE_WORDS = ['pausa', 'pausar', 'detente'];
 const MENU_WORDS = ['jugar', 'nuevo', 'empezar', 'puntuaciones', 'puntuación', 'mejores', 'ajustes', 'configuración', 'opciones',
   'volver', 'vuelve', 'atrás', 'retroceder', 'regresar', 'borrar', 'usuario', 'jugador', 'jugadores', 'uno', 'dos', 'tres',
   'sí', 'no', 'cancelar', 'elegir', 'este', 'listo', 'aceptar', 'rechazar', 'continuar', 'seguir', 'salir', 'menú',
-  'otra', 'vez', 'guardar', 'repetir', 'prueba', 'voz', 'de'];
+  'otra', 'vez', 'guardar', 'repetir', 'prueba', 'voz', 'de',
+  'iniciar', 'sesión', 'cerrar', 'entrar', 'registrarme', 'registro', 'crear', 'cuenta'];
 export const GRAMMARS = {
   game: JSON.stringify([...Object.keys(WORDS), ...PAUSE_WORDS, ...DECOYS, '[unk]']),
   menu: JSON.stringify([...new Set([...Object.keys(WORDS), ...PAUSE_WORDS, ...MENU_WORDS, ...DECOYS]), '[unk]']),

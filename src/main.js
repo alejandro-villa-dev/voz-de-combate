@@ -2,6 +2,8 @@
 
 import { PLANES, ROLL_POSES, MISSIONS, BOSS, GAME_VERSION } from './config.js';
 import { matchMenu } from './voice/menu-voice.js';
+import { INPUT_MODE_LABEL } from './data/score-rules.js';
+import { isAuthConfigured, signIn, signOut, handleRedirect, currentUser } from './auth/cognito-auth.js';
 import { createGame, step, command, drainEvents, computeFinalScore, STEP } from './game/simulation.js';
 import { createRenderer } from './game/renderer.js';
 import { loadAll, loadImage, heroPose, enemySprite, envSprite } from './game/assets.js';
@@ -56,6 +58,7 @@ const state = {
   lastSavedId: null,
   voicePassed: false,
   player: 1, // lugar (1..3) del jugador que juega ahora
+  inputs: new Set(), // cómo se juega la partida actual: «voz» y/o «teclado» (columna «Modo» del ranking)
 };
 
 // ---------- Pantallas ----------
@@ -74,6 +77,7 @@ function show(name) {
     if (getContext()) playMusic('menu');
   }
   if (name === 'scores') renderScores();
+  if (name === 'scores' || name === 'menu') renderAccount();
   if (name === 'settings') {
     renderNoiseFilter();
     renderSensitivity();
@@ -312,7 +316,7 @@ async function renderScores() {
   list.forEach((s, i) => {
     const tr = document.createElement('tr');
     if (s.date === state.lastSavedId) tr.className = 'is-new';
-    const cells = [i + 1, s.name, Math.round(s.score).toLocaleString('es-MX'), fmtTime(s.time), s.mission ?? '-'];
+    const cells = [i + 1, s.name, Math.round(s.score).toLocaleString('es-MX'), fmtTime(s.time), s.mission ?? '-', INPUT_MODE_LABEL[s.mode] ?? 'Voz'];
     for (const c of cells) {
       const td = document.createElement('td');
       td.textContent = c; // textContent: los nombres nunca se interpretan como HTML
@@ -324,6 +328,46 @@ async function renderScores() {
 }
 
 const fmtTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ---------- Cuenta (Cognito): registro e inicio de sesión para el ranking mundial ----------
+let authNotice = '';
+// Aparece en el menú principal y en «Mejores puntuaciones»
+function renderAccount() {
+  const user = currentUser();
+  for (const box of $$('[data-account]')) {
+    box.hidden = !isAuthConfigured();
+    if (box.hidden) continue;
+    const results = box.dataset.accountContext === 'results';
+    $('[data-account-status]', box).textContent =
+      authNotice ||
+      (user
+        ? `✔ Sesión iniciada: ${user.email || 'tu cuenta'}`
+        : results
+          ? 'Regístrate o inicia sesión para que tu próxima puntuación se guarde en el ranking mundial.'
+          : 'Regístrate o inicia sesión para el ranking mundial. Puedes jugar sin cuenta.');
+    $('[data-action="sign-in"]', box).hidden = Boolean(user);
+    $('[data-action="sign-up"]', box).hidden = Boolean(user);
+    $('[data-action="sign-out"]', box).hidden = !user;
+  }
+  renderVoiceBar();
+}
+function goSignIn(mode) {
+  if (!isAuthConfigured()) return false;
+  log.info(mode === 'signup' ? 'Cuenta: abriendo el registro de Cognito' : 'Cuenta: abriendo el inicio de sesión de Cognito');
+  const returnTo = screen === 'scores' ? 'scores' : 'menu'; // desde resultados: al menú, lista la próxima partida
+  signIn({ mode, returnTo }).catch((err) => log.warn(`Cuenta: ${err?.message ?? err}`));
+  return true;
+}
+// Al volver de la página de Cognito: se cambia el código por la sesión (los tokens no se muestran)
+let afterGate = 'menu';
+const authReturn = handleRedirect().then((r) => {
+  if (!r) return;
+  afterGate = r.returnTo === 'scores' ? 'scores' : 'menu';
+  authNotice = r.ok ? '' : 'No se pudo iniciar sesión. Inténtalo de nuevo.';
+  if (r.ok) log.info('Cuenta: sesión iniciada');
+  else log.warn(`Cuenta: no se pudo iniciar sesión (${r.error})`);
+  if (screen === 'scores' || screen === 'menu') renderAccount();
+});
 
 // ---------- Voz ----------
 const micEl = $('[data-mic-status]');
@@ -355,6 +399,8 @@ const voice = createVoiceInput({
   isOutputBusy: isSfxBusy, // el soplido no se confunde con los efectos del propio juego
   inCombat: () => Boolean(state.game && state.game.status === 'playing' && !state.paused && !state.inStory),
   voskGameMode: () => voiceCheck.isRunning(), // la prueba de voz entrena las órdenes de combate
+  // Con el micrófono abierto Chrome deja encender el sonido sin ningún toque (máx. 1,5 s de espera)
+  onMicOpen: () => Promise.race([ensureAudio(), new Promise((r) => setTimeout(r, 1500))]),
   onCommand: (cmd, source) => {
     // La barrita de abajo también muestra lo que reconoce la huella y el soplido (no solo Chrome)
     if ((source === 'print' || source === 'hiss') && !voiceCheck.isRunning()) heardEl.textContent = `✔ ${HEARD_WORD[cmd] ?? cmd} · ${source === 'print' ? 'tu voz' : 'soplido'}`;
@@ -410,7 +456,17 @@ const voiceCheck = createVoiceCheck(
 const CMD_LABEL = { left: '◀ IZQUIERDA', right: 'DERECHA ▶', fire: 'PIUM!', bomb: 'BOMBA!', boost: 'PUSHHH!' };
 const lastCmdEl = $('[data-last-command]');
 let lastCmdTimer = 0;
-function handleCommand(cmd) {
+/** Anota cómo se juega la partida (voz o teclado) para mostrarlo en el ranking. */
+function markInput(via) {
+  if (state.game && state.game.status === 'playing') state.inputs.add(via);
+}
+function inputMode() {
+  const v = state.inputs.has('voz');
+  const k = state.inputs.has('teclado');
+  return v && k ? 'voz-teclado' : k ? 'teclado' : 'voz';
+}
+
+function handleCommand(cmd, via = 'voz') {
   if (state.inStory) {
     if (cmd === 'fire' || cmd === 'launch') endStory(); // «pium» o «despegar»
     else log.info(`Orden «${cmdName(cmd)}» ignorada: en la historia solo sirven «despegar», «comienza» o «pium»`);
@@ -428,6 +484,7 @@ function handleCommand(cmd) {
     return;
   }
   if (state.game.status !== 'playing') log.info(`Orden «${cmdName(cmd)}» ignorada: la partida ya terminó`);
+  markInput(via);
   const before = state.game.events.length;
   command(state.game, cmd);
   {
@@ -454,11 +511,14 @@ function handleCommand(cmd) {
 const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ' ': 'fire', b: 'bomb', B: 'bomb', ArrowUp: 'boost' };
 document.addEventListener('keydown', (e) => {
   if (!state.game || e.repeat || e.target.closest('input')) return;
-  if (e.key === 'Escape' || e.key === 'p') return togglePause();
+  if (e.key === 'Escape' || e.key === 'p') {
+    markInput('teclado');
+    return togglePause();
+  }
   const cmd = KEYS[e.key];
   if (cmd) {
     e.preventDefault();
-    handleCommand(cmd);
+    handleCommand(cmd, 'teclado');
   }
 });
 
@@ -506,6 +566,7 @@ async function startGame() {
   if (missions[1]) loadMission(missions[1]); // la siguiente se prepara en segundo plano
 
   state.game = createGame({ difficulty: state.difficulty, missions });
+  state.inputs = new Set(); // modo de juego de esta partida (voz / teclado)
   if (params.has('jefe')) state.game.mt = missions[0].bossAt - 2;
   // ?items: los ítems caen en los primeros segundos (capturas y pruebas)
   if (params.has('items')) state.game.itemQueue = ['doble', 'bombas', 'doble', 'bombas'].map((kind, i) => ({ kind, at: 0.5 + i * 1.6 }));
@@ -585,7 +646,7 @@ async function showResults(g) {
     killPoints: g.score, itemPoints: g.itemPoints, time: g.t, kills: g.kills,
     world: g.mission.world, missionId: g.mission.id, score: computeFinalScore(g),
   };
-  state.result = c;
+  state.result = { ...c, mode: inputMode() };
   state.finalScore = c.score;
   const overlay = $('[data-overlay="results"]');
   overlay.classList.toggle('is-victory', won);
@@ -605,6 +666,11 @@ async function showResults(g) {
   if (!form.hidden && !form.elements.name.value) form.elements.name.value = currentPlayer().name;
   form.dataset.saved = '';
   overlay.hidden = false;
+  renderAccount();
+  $('[data-results-hint]').textContent =
+    isAuthConfigured() && !currentUser()
+      ? 'Di «otra vez», «guardar», «puntuaciones», «salir», «iniciar sesión» o «registrarme»'
+      : 'Di «otra vez», «guardar», «puntuaciones» o «salir»';
 }
 
 $('[data-save-form]').addEventListener('submit', async (e) => {
@@ -622,6 +688,7 @@ $('[data-save-form]').addEventListener('submit', async (e) => {
     difficulty: g.difficulty,
     plane: state.plane,
     mission: state.result.missionId,
+    mode: state.result.mode,
   });
   form.hidden = true;
   if (!entry) {
@@ -684,19 +751,29 @@ const voiceBarHint = $('[data-voice-hint]');
 const voiceBarHeard = $('[data-voice-heard]');
 let micOn = false;
 let micText = MIC_TEXT.off;
+// En el menú y en las puntuaciones la pista cambia según haya sesión (ver screenHint)
 const SCREEN_HINT = {
   menu: 'Di «jugar», «puntuaciones» o «ajustes»',
   players: 'Di «jugador uno» (dos, tres), «dos jugadores» o «volver»',
   planes: 'Di «izquierda» o «derecha» para mirar los aviones, «elegir» para despegar o «volver»',
   settings: 'Di «borrar usuario uno» (dos, tres) o «volver»',
-  scores: 'Di «jugar» o «volver»',
+  scores: 'Di «jugar», «iniciar sesión», «registrarme» o «volver»',
   voicecheck: 'Di «salir» para volver al menú',
 };
 const menuVoice = { last: '', lastAt: 0, pendingDelete: null, deleteTimer: 0 };
 
+function screenHint() {
+  const base = SCREEN_HINT[screen];
+  if (!base || !isAuthConfigured() || (screen !== 'menu' && screen !== 'scores')) return base;
+  const account = currentUser() ? '«cerrar sesión»' : '«iniciar sesión», «registrarme»';
+  return screen === 'menu'
+    ? `Di «jugar», «puntuaciones», «ajustes», ${account}`
+    : `Di «jugar», ${account} o «volver»`;
+}
+
 function renderVoiceBar() {
   if (!voiceBarEl) return;
-  const hint = SCREEN_HINT[screen];
+  const hint = screenHint();
   voiceBarEl.hidden = !hint;
   if (!hint) return;
   const pd = menuVoice.pendingDelete;
@@ -762,6 +839,12 @@ function runMenuIntent({ intent, n }) {
     if (intent === 'no' || intent === 'back' || intent === 'reject') return confirmDelete(false);
   }
   if (intent === 'delete' && ['menu', 'settings', 'players'].includes(screen)) return askDelete(n);
+  // Cuenta (Cognito): desde el menú principal y desde «Mejores puntuaciones»
+  if (screen === 'scores' || screen === 'menu') {
+    if (intent === 'login' && !currentUser()) return goSignIn('login');
+    if (intent === 'signup' && !currentUser()) return goSignIn('signup');
+    if (intent === 'logout' && currentUser()) return signOut(), true;
+  }
 
   if (screen === 'menu') {
     if (intent === 'play' || intent === 'again') return ACTIONS['new-game'](), true;
@@ -816,6 +899,8 @@ function runMenuIntent({ intent, n }) {
       }
       if (intent === 'scores') return ACTIONS.scores(), true;
       if (intent === 'quit' || intent === 'back') return quitToMenu(), true;
+      if (intent === 'login' && !currentUser()) return goSignIn('login');
+      if (intent === 'signup' && !currentUser()) return goSignIn('signup');
       return false;
     }
     if (g.status !== 'playing') return false;
@@ -894,6 +979,9 @@ const ACTIONS = {
   'consent-accept': () => decideConsent('all'),
   'consent-reject': () => decideConsent('necessary'),
   'consent-open': () => ($('[data-consent]').hidden = false),
+  'sign-in': () => goSignIn('login'),
+  'sign-up': () => goSignIn('signup'),
+  'sign-out': () => signOut(),
 };
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
@@ -979,17 +1067,35 @@ const skipPreload = TEST_PARAMS.has('demo') || TEST_PARAMS.has('historia');
 if (skipPreload) show('menu');
 else {
   show('loading');
-  preloadResources().finally(() => show('start'));
+  preloadResources().finally(autoStart);
 }
 
-// Pantalla de inicio: Chrome exige un toque o una tecla antes de usar el micrófono y el sonido.
-// Es el único gesto del juego: desde aquí todo se maneja con la voz.
+// Inicio SIN tocar nada: al terminar la carga se enciende el micrófono (la primera vez el navegador
+// pregunta y se elige «Permitir»). Con el micrófono activo, Chrome también deja encender el sonido,
+// así que se pasa directo al menú. Solo si el navegador no lo permite se pide un toque como respaldo.
+function enterGame() {
+  show(afterGate); // al volver de iniciar sesión, directo a «Mejores puntuaciones»
+  afterGate = 'menu';
+}
+async function autoStart() {
+  show('start');
+  await authReturn;
+  if (!voice.isActive()) await voice.start();
+  if (voice.isActive()) {
+    if (!audioReady) log.info('Sonido: se activará con el primer toque o tecla (el navegador lo bloquea)');
+    return enterGame();
+  }
+  $('[data-start-cta]').textContent = 'Toca la pantalla o presiona una tecla para activar el micrófono';
+  $('[data-start-hint]').textContent = micText;
+}
+// Respaldo: un toque o una tecla en la pantalla de inicio
 async function startFromGate(e) {
   if (screen !== 'start') return;
   if (e?.target?.closest?.('a')) return; // los enlaces del pie siguen funcionando
-  show('menu');
+  await authReturn;
   await ensureAudio();
   if (!voice.isActive()) await voice.start();
+  if (voice.isActive() && screen === 'start') enterGame();
 }
 document.addEventListener('pointerdown', startFromGate, { passive: true });
 document.addEventListener('keydown', startFromGate);
