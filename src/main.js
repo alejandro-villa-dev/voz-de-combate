@@ -1,6 +1,7 @@
 // Orquestación: pantallas, voz, simulación, render, HUD y audio.
 
-import { PLANES, ROLL_POSES, MISSIONS, BOSS } from './config.js';
+import { PLANES, ROLL_POSES, MISSIONS, BOSS, GAME_VERSION } from './config.js';
+import { matchMenu } from './voice/menu-voice.js';
 import { createGame, step, command, drainEvents, computeFinalScore, STEP } from './game/simulation.js';
 import { createRenderer } from './game/renderer.js';
 import { loadAll, loadImage, heroPose, enemySprite, envSprite } from './game/assets.js';
@@ -58,10 +59,17 @@ const state = {
 };
 
 // ---------- Pantallas ----------
+let screen = 'loading';
 function show(name) {
+  screen = name;
+  menuVoice.pendingDelete = null;
   for (const s of $$('[data-screen]')) s.hidden = s.dataset.screen !== name;
+  renderVoiceBar();
   if (name === 'players') renderPlayers();
-  if (name === 'planes') $('[data-planes-player]').textContent = `Piloto: ${currentPlayer().name}`;
+  if (name === 'planes') {
+    $('[data-planes-player]').textContent = `Piloto: ${currentPlayer().name}`;
+    focusPlane(PLANES.findIndex((p) => p.id === state.plane));
+  }
   if (name === 'menu' || name === 'players' || name === 'planes' || name === 'settings' || name === 'scores') {
     if (getContext()) playMusic('menu');
   }
@@ -181,8 +189,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   const play = e.target.closest('[data-player-play]');
-  if (!play) return;
-  const slot = Number(play.dataset.playerPlay);
+  if (play) choosePlayer(Number(play.dataset.playerPlay));
+});
+
+/** Elige quién juega ahora (clic en «Jugar» o «jugador dos» por voz) y pasa a elegir avión. */
+function choosePlayer(slot) {
   const input = $(`[data-player-name="${slot}"]`);
   if (input) renamePlayer(slot, input.value);
   if (state.player !== slot) state.voicePassed = false; // otra persona: su propia prueba de voz
@@ -190,7 +201,7 @@ document.addEventListener('click', (e) => {
   if (getConsent() === 'all') requestPersistence();
   playSfx('uiClick');
   show('planes');
-});
+}
 document.addEventListener('change', (e) => {
   const input = e.target.closest?.('[data-player-name]');
   if (!input) return;
@@ -255,31 +266,28 @@ for (const chip of $$('[data-noise]')) {
   });
 }
 
-for (const chip of $$('[data-difficulty]')) {
-  chip.addEventListener('click', () => {
-    state.difficulty = chip.dataset.difficulty;
-    for (const c of $$('[data-difficulty]')) {
-      const sel = c === chip;
-      c.classList.toggle('is-selected', sel);
-      c.setAttribute('aria-checked', String(sel));
-    }
-    playSfx('uiClick');
-  });
-}
-
 // ---------- Selección de avión ----------
 const planesEl = $('[data-planes]');
+let planeFocus = 0;
+/** Ilumina un avión (por voz: «izquierda» / «derecha» lo cambian). */
+function focusPlane(i) {
+  planeFocus = (Math.max(0, i) + PLANES.length) % PLANES.length;
+  state.plane = PLANES[planeFocus].id;
+  [...planesEl.children].forEach((c, k) => c.classList.toggle('is-focus', k === planeFocus));
+}
+function choosePlane(id) {
+  state.plane = id;
+  playSfx('uiClick');
+  if (voice.isActive() && state.voicePassed) startGame(); // prueba de voz ya superada en esta sesión
+  else if (voice.isActive()) beginVoiceCheck();
+  else $('[data-modal="mic"]').hidden = false;
+}
 for (const p of PLANES) {
   const card = document.createElement('button');
   card.className = 'plane-card';
   card.innerHTML = `<img src="${heroPose(p.id, 'level')}" alt="" loading="lazy"><b>${p.name}</b><span>${p.desc}</span>`;
-  card.addEventListener('click', () => {
-    state.plane = p.id;
-    playSfx('uiClick');
-    if (voice.isActive() && state.voicePassed) startGame(); // prueba de voz ya superada en esta sesión
-    else if (voice.isActive()) beginVoiceCheck();
-    else $('[data-modal="mic"]').hidden = false;
-  });
+  card.querySelector('img').style.transform = `scale(${p.scale ?? 1})`; // mismo tamaño relativo que en la partida
+  card.addEventListener('click', () => choosePlane(p.id));
   planesEl.append(card);
 }
 
@@ -346,6 +354,7 @@ const voice = createVoiceInput({
   getAudioContext: getContext,
   isOutputBusy: isSfxBusy, // el soplido no se confunde con los efectos del propio juego
   inCombat: () => Boolean(state.game && state.game.status === 'playing' && !state.paused && !state.inStory),
+  voskGameMode: () => voiceCheck.isRunning(), // la prueba de voz entrena las órdenes de combate
   onCommand: (cmd, source) => {
     // La barrita de abajo también muestra lo que reconoce la huella y el soplido (no solo Chrome)
     if ((source === 'print' || source === 'hiss') && !voiceCheck.isRunning()) heardEl.textContent = `✔ ${HEARD_WORD[cmd] ?? cmd} · ${source === 'print' ? 'tu voz' : 'soplido'}`;
@@ -364,12 +373,17 @@ const voice = createVoiceInput({
     checkStatusEl.textContent = on ? '' : text;
     micEl.classList.toggle('is-on', on);
     micEl.classList.toggle('is-off', !on);
+    micOn = on;
+    micText = text;
+    renderVoiceBar();
   },
   onGate: (info) => debugLog(`  filtro de voz cercana: ${info}`),
   onTranscript: (text, isFinal, source = 'chrome') => {
     debugLog(`  ${source} oyó «${text.trim()}»${isFinal ? ' [final]' : ''}`);
     if (voiceCheck.isRunning()) voiceCheck.onTranscript(text, isFinal, source);
     heardEl.textContent = `${isFinal ? '✔' : '…'} ${text}`;
+    if (screen !== 'game' && !voiceCheck.isRunning()) voiceBarHeard.textContent = `${isFinal ? '✔' : '…'} ${text}`;
+    if (isFinal) onMenuVoice(text, source);
   },
 });
 
@@ -403,6 +417,11 @@ function handleCommand(cmd) {
     return;
   }
   if (cmd === 'launch') return; // fuera de la historia «despegar» no hace nada
+  if (screen === 'planes' && (cmd === 'left' || cmd === 'right')) {
+    focusPlane(planeFocus + (cmd === 'left' ? -1 : 1));
+    playSfx('uiClick');
+    return;
+  }
   if (!state.game || state.paused) {
     log.info(`Orden «${cmdName(cmd)}» ignorada: ${state.paused ? 'el juego está en pausa' : 'no hay partida en curso'}`);
     debugLog(`  → ${cmd} ignorada (${state.paused ? 'juego en pausa' : 'sin partida'})`);
@@ -460,6 +479,7 @@ function missionSprites(m) {
   if (m.boss) sprites[m.boss.sprite] = `assets/sprites/bosses/${m.boss.sprite}.webp`;
   sprites['item-bombas'] = 'assets/sprites/items/bombas.webp';
   sprites['item-doble'] = 'assets/sprites/items/doble.webp';
+  sprites['item-vida'] = 'assets/sprites/items/vida.webp';
   return sprites;
 }
 
@@ -546,7 +566,7 @@ function frame(now) {
   }
   // Eventos → sonido y música (máx. un efecto de cada tipo por frame)
   for (const ev of new Set(drainEvents(g))) handleGameEvent(g, ev);
-  renderer.draw(g, state.images);
+  renderer.draw(g, state.images, { playerScale: PLANES.find((p) => p.id === state.plane)?.scale ?? 1 });
   hud.update(g);
   if (g.status !== 'playing') {
     showResults(g);
@@ -579,7 +599,7 @@ async function showResults(g) {
   $('[data-result-formula]').textContent =
     `${fmtNum(c.killPoints)} pts por enemigos × ${fmtNum(Math.floor(c.time))} s de juego × mundo ${c.world}` +
     ` + ${fmtNum(c.itemPoints)} pts de ítems`;
-  $('[data-result-time]').textContent = `Tiempo total ${fmtTime(c.time)} · ${c.kills} enemigos · ${g.difficulty === 'dificil' ? 'Difícil' : 'Normal'}`;
+  $('[data-result-time]').textContent = `Tiempo total ${fmtTime(c.time)} · ${c.kills} enemigos`;
   const form = $('[data-save-form]');
   form.hidden = !(c.score > 0 && (await scoresStore.qualifies(c.score)));
   if (!form.hidden && !form.elements.name.value) form.elements.name.value = currentPlayer().name;
@@ -644,8 +664,10 @@ function quitToMenu() {
   cancelAnimationFrame(state.rafId);
   state.game = null;
   voiceCheck.stop();
-  voice.stop();
-  state.voicePassed = false; // al volver a encender el micrófono se repite la prueba
+  // El micrófono sigue encendido: los menús también se manejan con la voz
+  $('[data-overlay="results"]').hidden = true;
+  $('[data-overlay="pause"]').hidden = true;
+  state.paused = false;
   stopMusic();
   show('menu');
 }
@@ -654,6 +676,182 @@ function quitToMenu() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) togglePause(true);
 });
+
+// ---------- Menús por voz ----------
+// Lo que entienden Chrome y Vosk (frases completas) se traduce con matchMenu() según la pantalla.
+const voiceBarEl = $('[data-voice-bar]');
+const voiceBarHint = $('[data-voice-hint]');
+const voiceBarHeard = $('[data-voice-heard]');
+let micOn = false;
+let micText = MIC_TEXT.off;
+const SCREEN_HINT = {
+  menu: 'Di «jugar», «puntuaciones» o «ajustes»',
+  players: 'Di «jugador uno» (dos, tres), «dos jugadores» o «volver»',
+  planes: 'Di «izquierda» o «derecha» para mirar los aviones, «elegir» para despegar o «volver»',
+  settings: 'Di «borrar usuario uno» (dos, tres) o «volver»',
+  scores: 'Di «jugar» o «volver»',
+  voicecheck: 'Di «salir» para volver al menú',
+};
+const menuVoice = { last: '', lastAt: 0, pendingDelete: null, deleteTimer: 0 };
+
+function renderVoiceBar() {
+  if (!voiceBarEl) return;
+  const hint = SCREEN_HINT[screen];
+  voiceBarEl.hidden = !hint;
+  if (!hint) return;
+  const pd = menuVoice.pendingDelete;
+  voiceBarHint.textContent = !micOn
+    ? `🎤 ${micText}`
+    : pd
+      ? `¿Borrar a «${pd.name}» y su voz? Di «sí» o «no»`
+      : `🎤 ${hint}`;
+  voiceBarEl.classList.toggle('is-off', !micOn);
+  voiceBarEl.classList.toggle('is-ask', Boolean(pd));
+}
+
+function askDelete(slot) {
+  const p = loadProfiles().find((x) => x.slot === slot);
+  if (!p) {
+    voiceBarHeard.textContent = `No hay usuario ${slot}`;
+    return true;
+  }
+  menuVoice.pendingDelete = { slot, name: p.name };
+  clearTimeout(menuVoice.deleteTimer);
+  menuVoice.deleteTimer = setTimeout(() => {
+    menuVoice.pendingDelete = null;
+    renderVoiceBar();
+  }, 12000);
+  playSfx('uiClick');
+  renderVoiceBar();
+  return true;
+}
+
+function confirmDelete(yes) {
+  const pd = menuVoice.pendingDelete;
+  menuVoice.pendingDelete = null;
+  clearTimeout(menuVoice.deleteTimer);
+  if (yes && pd) {
+    saveProfiles(loadProfiles().filter((p) => p.slot !== pd.slot));
+    if (state.player === pd.slot) state.voicePassed = false;
+    voiceBarHeard.textContent = `Borrado: ${pd.name}`;
+    log.info(`Usuario ${pd.slot} («${pd.name}») borrado por voz`);
+    playSfx('itemPickup');
+    if (screen === 'settings') renderVoices();
+    if (screen === 'players') renderPlayers();
+  } else voiceBarHeard.textContent = 'No se borró nada';
+  renderVoiceBar();
+  return true;
+}
+
+function setPlayerCount(n) {
+  prefs.set(PLAYER_COUNT_KEY, String(n));
+  playSfx('uiClick');
+  renderPlayers();
+  return true;
+}
+
+/** Ejecuta una intención según la pantalla. Devuelve true si hizo algo. */
+function runMenuIntent({ intent, n }) {
+  // Banner de privacidad abierto: «aceptar» / «rechazar»
+  if (!$('[data-consent]').hidden) {
+    if (intent === 'accept') return decideConsent('all'), true;
+    if (intent === 'reject') return decideConsent('necessary'), true;
+  }
+  if (menuVoice.pendingDelete) {
+    if (intent === 'yes' || intent === 'accept') return confirmDelete(true);
+    if (intent === 'no' || intent === 'back' || intent === 'reject') return confirmDelete(false);
+  }
+  if (intent === 'delete' && ['menu', 'settings', 'players'].includes(screen)) return askDelete(n);
+
+  if (screen === 'menu') {
+    if (intent === 'play' || intent === 'again') return ACTIONS['new-game'](), true;
+    if (intent === 'scores') return ACTIONS.scores(), true;
+    if (intent === 'settings') return ACTIONS.settings(), true;
+    if (intent === 'player') return show('players'), choosePlayer(n), true;
+    return false;
+  }
+  if (screen === 'players') {
+    if (intent === 'count') return setPlayerCount(n);
+    if (intent === 'player' || intent === 'number') {
+      if (n > playerCount()) prefs.set(PLAYER_COUNT_KEY, String(n));
+      return choosePlayer(n), true;
+    }
+    if (intent === 'play' || intent === 'choose') return choosePlayer(Math.min(state.player, playerCount())), true;
+    if (intent === 'back' || intent === 'quit') return show('menu'), true;
+    if (intent === 'settings') return show('settings'), true;
+    if (intent === 'scores') return show('scores'), true;
+    return false;
+  }
+  if (screen === 'planes') {
+    if (intent === 'choose' || intent === 'play' || intent === 'yes') return choosePlane(PLANES[planeFocus].id), true;
+    if (intent === 'number' && n <= PLANES.length) return focusPlane(n - 1), playSfx('uiClick'), true;
+    if (intent === 'back') return show('players'), true;
+    if (intent === 'quit') return show('menu'), true;
+    return false;
+  }
+  if (screen === 'settings' || screen === 'scores') {
+    if (intent === 'back' || intent === 'quit') return show('menu'), true;
+    if (intent === 'play') return show('players'), true;
+    if (intent === 'scores' && screen !== 'scores') return show('scores'), true;
+    if (intent === 'settings' && screen !== 'settings') return show('settings'), true;
+    return false;
+  }
+  if (screen === 'voicecheck') {
+    if (intent === 'back' || intent === 'quit') return quitToMenu(), true;
+    return false;
+  }
+  if (screen === 'game' && state.game) {
+    const g = state.game;
+    if (state.inStory) {
+      if (intent === 'play' || intent === 'yes') return endStory(), true;
+      return false;
+    }
+    if (!$('[data-overlay="results"]').hidden) {
+      if (intent === 'again' || intent === 'play') return ACTIONS.replay(), true;
+      if (intent === 'save') {
+        const form = $('[data-save-form]');
+        if (form.hidden || form.dataset.saved) return false;
+        form.requestSubmit();
+        return true;
+      }
+      if (intent === 'scores') return ACTIONS.scores(), true;
+      if (intent === 'quit' || intent === 'back') return quitToMenu(), true;
+      return false;
+    }
+    if (g.status !== 'playing') return false;
+    if (!state.paused) {
+      if (intent === 'pause') return togglePause(true), true;
+      return false;
+    }
+    if (intent === 'resume' || intent === 'play' || intent === 'back') return togglePause(false), true;
+    if (intent === 'retrain') return retrainVoice(), true;
+    if (intent === 'quit') return ACTIONS.quit(), true;
+  }
+  return false;
+}
+
+function onMenuVoice(text, source) {
+  if (voiceCheck.isRunning() && screen !== 'voicecheck') return;
+  const intents = matchMenu(text);
+  if (!intents.length) return;
+  // Con la huella entrenada, las frases de voces lejanas (la TV) no manejan el menú
+  if (!voice.heardNearby?.(2500)) {
+    debugLog(`  menú: «${text}» ignorado (no se oyó una voz cercana)`);
+    return;
+  }
+  const now = performance.now();
+  for (const it of intents) {
+    const key = it.intent + (it.n ?? '');
+    // Chrome y Vosk suelen entregar la misma frase: cuenta una sola vez
+    if (key === menuVoice.last && now - menuVoice.lastAt < 2000) return;
+    if (runMenuIntent(it)) {
+      menuVoice.last = key;
+      menuVoice.lastAt = now;
+      log.info(`Menú por voz: «${text}» → ${it.intent}${it.n ? ` ${it.n}` : ''} (${source})`);
+      return;
+    }
+  }
+}
 
 // ---------- Acciones de botones ----------
 const ACTIONS = {
@@ -781,8 +979,23 @@ const skipPreload = TEST_PARAMS.has('demo') || TEST_PARAMS.has('historia');
 if (skipPreload) show('menu');
 else {
   show('loading');
-  preloadResources().finally(() => show('menu'));
+  preloadResources().finally(() => show('start'));
 }
+
+// Pantalla de inicio: Chrome exige un toque o una tecla antes de usar el micrófono y el sonido.
+// Es el único gesto del juego: desde aquí todo se maneja con la voz.
+async function startFromGate(e) {
+  if (screen !== 'start') return;
+  if (e?.target?.closest?.('a')) return; // los enlaces del pie siguen funcionando
+  show('menu');
+  await ensureAudio();
+  if (!voice.isActive()) await voice.start();
+}
+document.addEventListener('pointerdown', startFromGate, { passive: true });
+document.addEventListener('keydown', startFromGate);
+
+$('[data-version]').textContent = `Versión ${GAME_VERSION}`;
+log.info(`Voz de Combate · versión ${GAME_VERSION}`);
 
 // Modo demo de pruebas (?demo): arranca directo y emite órdenes automáticas, sin micrófono.
 if (TEST_PARAMS.has('historia')) startGame(); // capturas: pantalla de historia

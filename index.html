@@ -46,6 +46,15 @@
       <p class="small">La primera vez descarga el reconocimiento de voz (unos 45 MB). Las siguientes, carga al instante.</p>
     </section>
 
+    <!-- INICIO: el navegador exige un toque o una tecla antes de usar el micrófono y el sonido -->
+    <section class="screen screen--start" data-screen="start" hidden>
+      <img class="menu-icon" src="assets/icons/icon-192.png" alt="" width="96" height="96">
+      <h1 class="logo">VOZ DE<br><span>COMBATE</span></h1>
+      <p class="start-cta">Toca la pantalla o presiona cualquier tecla para empezar</p>
+      <p class="small">Es el único toque del juego: el navegador lo pide antes de usar el micrófono y el sonido.
+        Después, todo se maneja con la voz (menús incluidos).</p>
+    </section>
+
     <!-- MENÚ PRINCIPAL -->
     <section class="screen screen--menu" data-screen="menu" hidden>
       <img class="menu-icon" src="assets/icons/icon-192.png" alt="" width="96" height="96">
@@ -53,10 +62,6 @@
       <p class="tagline">El arcade que se pilotea con la voz</p>
       <nav class="menu">
         <button class="btn btn--primary" data-action="new-game">Juego nuevo</button>
-        <div class="difficulty" role="radiogroup" aria-label="Dificultad">
-          <button class="chip is-selected" role="radio" aria-checked="true" data-difficulty="normal">Normal</button>
-          <button class="chip" role="radio" aria-checked="false" data-difficulty="dificil">Difícil</button>
-        </div>
         <button class="btn" data-action="scores">Mejores puntuaciones</button>
         <button class="btn" data-action="settings">Ajustes</button>
       </nav>
@@ -64,6 +69,7 @@
       <footer class="credits">
         <p>Proyecto para la <b>Hackathon AWS desde Cero</b> de <b>Código Facilito</b> (diciembre 2026).</p>
         <p class="small">No es un producto oficial de Código Facilito ni de AWS.</p>
+        <p class="small version" data-version></p>
       </footer>
     </section>
 
@@ -159,6 +165,12 @@
       <button class="btn" data-action="menu">Volver</button>
     </section>
 
+    <!-- Barra de voz de los menús: qué decir en cada pantalla y qué se entendió -->
+    <div class="voice-bar" data-voice-bar hidden aria-live="polite">
+      <span class="voice-bar__hint" data-voice-hint></span>
+      <span class="voice-bar__heard" data-voice-heard></span>
+    </div>
+
     <!-- PARTIDA -->
     <section class="screen screen--game" data-screen="game" hidden>
       <canvas class="playfield" data-canvas></canvas>
@@ -216,6 +228,7 @@
         <button class="btn btn--primary" data-action="resume">Continuar</button>
         <button class="btn" data-action="voice-retrain">Repetir prueba de voz</button>
         <button class="btn" data-action="quit">Salir al menú</button>
+        <p class="small voice-hint">Di «continuar», «repetir prueba de voz» o «salir»</p>
       </div>
 
       <!-- Resultados -->
@@ -235,6 +248,7 @@
         <button class="btn btn--primary" data-action="replay">Jugar de nuevo</button>
         <button class="btn" data-action="scores">Mejores puntuaciones</button>
         <button class="btn" data-action="quit">Menú principal</button>
+        <p class="small voice-hint">Di «otra vez», «guardar», «puntuaciones» o «salir»</p>
       </div>
     </section>
 
@@ -242,7 +256,7 @@
     <div class="modal" data-modal="mic" hidden>
       <div class="modal__box">
         <h2>🎤 Micrófono</h2>
-        <p>Voz de Combate se juega con la voz. Necesitamos tu permiso para usar el micrófono <b>solo durante la partida</b>.</p>
+        <p>Voz de Combate se juega con la voz. Necesitamos tu permiso para usar el micrófono <b>mientras juegas</b> (menús y partida).</p>
         <p class="small">El navegador convierte tu voz en texto para detectar las órdenes; en Chrome ese proceso puede hacerse en servidores de Google. No grabamos ni guardamos tu voz. <a href="legal/privacidad.html">Más información</a>.</p>
         <button class="btn btn--primary" data-action="mic-allow">Permitir y jugar</button>
         <button class="btn" data-action="mic-cancel">Cancelar</button>
@@ -272,8 +286,8 @@
       <p>No hace falta pronunciar perfecto: basta con que se entiendan 3 letras de la orden («pim», «omba», «ushhh»). Antes de jugar, una prueba de voz aprende cómo hablas.</p>
       <ul class="info__list">
         <li><b>3 mundos, 6 misiones</b> de 3 minutos: Tierra, Mar y Espacio. A los 2:50 llega el jefe.</li>
-        <li><b>3 vidas</b>; cada una aguanta 3 disparos y el avión se pone rojo.</li>
-        <li><b>Ítems</b> (+200 pts): <img src="assets/sprites/items/bombas.webp" alt="" width="18" height="18"> recarga de bombas y <img src="assets/sprites/items/doble.webp" alt="" width="18" height="18"> doble disparo (dos veces: balas azules).</li>
+        <li><b>5 vidas</b>; cada una aguanta 3 disparos y el avión se pone rojo. El medallón verde <b>+1</b> te da una vida extra.</li>
+        <li><b>Ítems</b> (+200 pts): <img src="assets/sprites/items/bombas.webp" alt="" width="18" height="18"> recarga de bombas y <img src="assets/sprites/items/doble.webp" alt="" width="18" height="18"> doble disparo (dos veces: balas azules) y <img src="assets/sprites/items/vida.webp" alt="" width="18" height="18"> vida extra.</li>
         <li><b>Score</b> = puntos por enemigos × tiempo de juego × mundo + ítems. Se guardan las 20 mejores.</li>
       </ul>
       <p class="info__tip"><b>Consejo:</b> usa audífonos y baja la música en Ajustes. Así el micrófono solo te escucha a ti y no al juego ni al ventilador.</p>
@@ -313,6 +327,7 @@
       <button class="btn btn--small" data-action="consent-reject">Rechazar</button>
       <button class="btn btn--small btn--primary" data-action="consent-accept">Aceptar</button>
     </div>
+    <p class="small">También puedes decir «aceptar» o «rechazar».</p>
   </div>
 
   <script type="module" src="src/boot.js"></script>

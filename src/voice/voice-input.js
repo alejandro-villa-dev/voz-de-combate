@@ -26,7 +26,7 @@ export function loadNoiseFilter() {
 // Sensibilidad del micrófono (Ajustes): 100 % = valores de fábrica; más alto = oye voces y
 // soplidos más bajos (y también más ruido); más bajo = solo sonidos fuertes y cercanos.
 const SENS_KEY = 'vdc.micSensitivity';
-export const SENSITIVITY = { min: 50, max: 200, step: 5, default: 115 };
+export const SENSITIVITY = { min: 50, max: 200, step: 5, default: 130 };
 
 export function loadSensitivity() {
   const v = Number(prefs.get(SENS_KEY));
@@ -87,10 +87,11 @@ export function isSpeechSupported() {
  * @param {(cmd:string, source:'voice'|'hiss')=>void} o.onCommand
  * @param {(status:string, detail?:string)=>void} [o.onStatus] off|requesting|listening|denied|unsupported|error
  * @param {(text:string, isFinal:boolean)=>void} [o.onTranscript] texto oído (depuración y calibración)
+ * @param {()=>boolean} [o.voskGameMode] fuera del combate, ¿usar igual la lista de órdenes de combate? (prueba de voz)
  * @param {()=>AudioContext|null} [o.getAudioContext]
  * @param {(info:string)=>void} [o.onGate] órdenes descartadas por el filtro de voz cercana (depuración)
  */
-export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, onGate = () => {}, getAudioContext = () => null, isOutputBusy = () => false, inCombat = () => false, lang = 'es-MX' }) {
+export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript = () => {}, onGate = () => {}, getAudioContext = () => null, isOutputBusy = () => false, inCombat = () => false, voskGameMode = () => false, lang = 'es-MX' }) {
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let matcher = new CommandMatcher(loadPersonalAliases());
   let stream = new CommandStream(matcher);
@@ -275,6 +276,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     createVoskInput(audio, {
       onCommand: (cmd) => emit(cmd, 'vosk'),
       onTranscript: (text, isFinal) => onTranscript(text, isFinal, 'vosk'),
+      getMode: () => (inCombat() || voskGameMode() ? 'game' : 'menu'),
     })
       .then((v) => {
         if (gen !== voskGen || audio !== print) return v.stop(); // el micrófono cambió mientras cargaba
@@ -528,6 +530,8 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     hasVoicePrint: () => Boolean(print),
     /** ¿Vosk está escuchando? (reconocimiento sin internet) */
     hasVosk: () => Boolean(vosk),
+    /** ¿Se oyó una voz cerca del micrófono hace poco? (con la huella entrenada; si no, siempre sí) */
+    heardNearby: (ms = 2000) => !(printModel && print) || print.heardRecently(ms),
     /** ¿Qué reconocedores de palabras están funcionando ahora? (para confirmar la prueba de voz) */
     textRecognizers: () => ({ chrome: chromeOk, vosk: Boolean(vosk) }),
     /** Diagnóstico: lo más que tardó la huella en procesar audio (ms) desde la última consulta. */

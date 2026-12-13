@@ -9,7 +9,7 @@
 // Fases de cada misión: intro → play → boss → clear → (siguiente misión | victoria final).
 
 import {
-  VIEW, PLAYER, WEAPON, BOMB, BOOST, DIFFICULTY, ENEMY_HP, TARGET_KINDS, LIVES,
+  VIEW, PLAYER, WEAPON, BOMB, BOOST, DIFFICULTY, ENEMY_HP, TARGET_KINDS, LIVES, MAX_LIVES,
   MISSIONS, BOSS, TRANSITION, ITEMS, finalScore,
 } from '../config.js';
 
@@ -23,7 +23,7 @@ const randomLane = () => Math.floor(Math.random() * (2 * PLAYER.lanesPerSide + 1
 
 /**
  * @param {object} o
- * @param {'normal'|'dificil'} [o.difficulty]
+ * @param {'normal'} [o.difficulty] única dificultad (la versión 1.2 quitó «Difícil»)
  * @param {object[]} [o.missions] lista de misiones (por defecto la campaña 1-1 … 3-2)
  * @param {object} [o.stage] una sola misión (pruebas)
  * @param {boolean} [o.skipIntro] empezar directamente jugando (pruebas)
@@ -117,14 +117,18 @@ function takeCheckpoint(g, reason) {
 }
 
 /**
- * Momentos (reloj de misión) en que caen los ítems: ITEMS.perMission de cada tipo,
+ * Momentos (reloj de misión) en que caen los ítems: ITEMS.perMission[tipo] de cada uno,
  * repartidos en franjas iguales antes del jefe y en orden alterno al azar.
  */
 export function itemSchedule(mission) {
   const end = (mission?.bossAt ?? 170) - 10;
   const start = 12;
   const kinds = [];
-  for (let i = 0; i < ITEMS.perMission; i++) kinds.push(...(Math.random() < 0.5 ? ['bombas', 'doble'] : ['doble', 'bombas']));
+  for (const [kind, n] of Object.entries(ITEMS.perMission)) for (let i = 0; i < n; i++) kinds.push(kind);
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
   const slot = (end - start) / kinds.length;
   return kinds.map((kind, i) => ({ kind, at: start + slot * (i + 0.2 + Math.random() * 0.6) }));
 }
@@ -373,7 +377,7 @@ function updateBoss(g, dt) {
     b.x = VIEW.width / 2 + Math.sin((e - BOSS.enterTime) * 0.55) * amp;
   }
   if (b.flash > 0) b.flash -= dt;
-  const speedMul = g.difficulty === 'dificil' ? 1.2 : 1;
+  const speedMul = 1;
   if (g.clock >= b.nextFire) {
     b.nextFire = g.clock + BOSS.fireEvery / speedMul;
     for (const s of [-0.22, 0, 0.22]) aimedBullet(g, b.x, b.y + b.size * 0.25, 240 * speedMul, s);
@@ -434,6 +438,10 @@ function pickItem(g, kind) {
   g.itemsTaken += 1;
   if (kind === 'bombas') g.bombsLeft = Math.min(BOMB.max, g.bombsLeft + 1);
   else if (kind === 'doble') g.doubleLevel = Math.min(2, g.doubleLevel + 1); // ya azul: no cambia nada
+  else if (kind === 'vida') {
+    g.lives = Math.min(MAX_LIVES, g.lives + 1);
+    g.events.push('lifeUp');
+  }
   g.fx.push({ x: g.player.x, y: g.player.y - 10, t: 0, dur: 0.6, size: 80, pickup: kind });
   g.events.push('itemPickup');
 }

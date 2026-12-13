@@ -40,6 +40,24 @@ Jugar un arcade de acción **sin usar las manos durante la partida**. La voz no 
 
 No hace falta pronunciar perfecto: basta con que se entiendan **al menos 3 letras** de la orden. El juego acepta **«pim»** o **«ium»** como «pium», **«omba»** o **«BOMMMBA»** gritado como «bomba», **«ushhh»** o **«fushh»** como «pushhh», y **«recha»** o **«isquierda»** para moverse. Antes de jugar hace una **prueba de voz** que aprende tu forma de decir cada orden.
 
+### Los menús también se manejan con la voz (versión 1.2)
+
+Solo hace falta **un toque o una tecla** al abrir el juego: Chrome lo exige antes de usar el micrófono y el sonido. Después, todo se maneja con la voz. Una barra abajo de cada pantalla dice qué decir y muestra lo que entendió el juego.
+
+| Pantalla | Di… |
+| --- | --- |
+| Menú | **«jugar»** (también «ugar», «juar», «uar», «juego nuevo»), **«puntuaciones»** («mejores puntuaciones», «top»), **«ajustes»** («configuración») |
+| Jugadores | **«jugador uno»** (dos, tres), **«dos jugadores»**, **«volver»** |
+| Aviones | **«izquierda»** / **«derecha»** para mirar, **«elegir»** para despegar |
+| Ajustes | **«borrar usuario uno»** (dos, tres) y luego **«sí»** o **«no»** |
+| Todas | **«volver»**, «atrás», «retroceder», «vuelve atrás» |
+| Partida | **«pausa»**, «pausar», «detente», «stop» o «alto» |
+| Pausa | **«continuar»**, **«repetir prueba de voz»**, **«salir»** |
+| Resultados | **«otra vez»**, **«guardar»**, **«puntuaciones»**, **«salir»** |
+| Aviso de privacidad | **«aceptar»** o **«rechazar»** |
+
+En combate, **«para»** y **«parar»** disparan y no pausan: el reconocedor suele escribir «para» cuando alguien dice «dispara», y una pausa en plena ráfaga sería peor que un disparo de más.
+
 ### Hasta 3 jugadores, cada uno con su voz
 
 - Al pulsar **Juego nuevo** el juego pregunta **¿Cuántos jugadores?** (1, 2 o 3). Cada jugador tiene su **nombre** editable y su **huella de voz**.
@@ -71,15 +89,17 @@ No hace falta pronunciar perfecto: basta con que se entiendan **al menos 3 letra
 
 - **Campaña de 3 mundos y 6 misiones:** 1-1 y 1-2 Tierra, 2-1 y 2-2 Mar, 3-1 y 3-2 Espacio.
 - **Cada misión dura 3 minutos.** A los **2:50** cambia la música y entra el **jefe** del mundo, que aguanta entre 20 y 25 ataques. Al destruirlo pasas a la siguiente misión.
-- **3 vidas.** Cada vida aguanta 3 disparos; el avión se va poniendo rojo con cada impacto.
+- **5 vidas.** Cada vida aguanta 3 disparos; el avión se va poniendo rojo con cada impacto.
 - **Enemigos:** mueren con 2–3 disparos. Naves 100 pts, barcos 70, tanques 50 y edificios 30. Lo terrestre destruido deja un cráter.
-- **Ítems** (cada uno aparece al menos 2 veces por misión y suma **200 pts**):
+- **Ítems** (por misión caen 5 recargas de bombas, 4 dobles disparos y 2 vidas extra; cada uno suma **200 pts**):
   - <img src="assets/sprites/items/bombas.webp" width="20" alt=""> **Recarga de bombas:** +1 bomba (máximo 3).
   - <img src="assets/sprites/items/doble.webp" width="20" alt=""> **Doble disparo:** la 1.ª vez disparas por ambas alas; la 2.ª, las balas se vuelven azules y un poco más rápidas. Después ya no cambia nada.
+  - <img src="assets/sprites/items/vida.webp" width="20" alt=""> **Vida extra:** +1 vida (máximo 9).
 - **Score final** = puntos por enemigos × tiempo total de juego (s) × número de mundo alcanzado + puntos de ítems. Se guardan las **20 mejores**.
-- **La puntuación se toma** al pasar cada misión y cada mundo, al terminar el juego y al perder las 3 vidas. Si sales desde la pausa, cuenta la última puntuación tomada.
+- **La puntuación se toma** al pasar cada misión y cada mundo, al terminar el juego y al perder todas las vidas. Si sales desde la pausa, cuenta la última puntuación tomada.
 - **4 aviones** a elegir: Avión Azul, Halcón Gris, Ala Nocturna y Flecha Negra.
-- Dificultad **Normal** o **Difícil**, y volúmenes de **Música** y **Sonido** por separado.
+- Una sola dificultad (la versión 1.2 quitó «Difícil»), micrófono al **130 %** por defecto y volúmenes de **Música** y **Sonido** por separado.
+- Versión actual: **1.2.0** (se ve abajo del menú). Historial en [CHANGELOG.md](CHANGELOG.md).
 
 ## Cómo funciona
 
@@ -148,7 +168,7 @@ El juego corre en el navegador, así que **ningún dato que llegue desde ahí se
 - **El score no se envía:** se recalcula desde sus partes (puntos por enemigos, tiempo, misión e ítems) con la fórmula oficial ([src/data/score-rules.js](src/data/score-rules.js)).
 - **Cada parte tiene un límite real del juego:**
   - puntos de enemigos en múltiplos de 10 y como mucho ~220 por segundo, más 500 por jefe;
-  - ítems de 200, como mucho 6 por misión;
+  - ítems de 200, como mucho 13 por misión;
   - cada misión dura al menos 2:50, así que no se llega al mundo 3 en un minuto;
   - una misión no dura más de 15 minutos.
 
@@ -171,7 +191,7 @@ Requisitos: **Node.js 18+** y un navegador moderno (mejor **Google Chrome**). No
 ```bash
 node tools/get-vosk.mjs     # una vez: baja Vosk y el modelo en español a assets/voz/ (no están en git)
 node tools/serve.mjs        # abre http://localhost:8080
-node --test tests/          # 84 pruebas automáticas (incluye más de 300 formas de decir cada orden)
+node --test tests/          # 95 pruebas automáticas (incluye más de 300 formas de decir cada orden)
 ```
 
 `get-vosk.mjs` comprueba la huella SHA-256 de cada descarga y adapta el motor para que funcione con la política de seguridad del juego (sin `eval`).

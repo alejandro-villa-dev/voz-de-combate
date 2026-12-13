@@ -3,7 +3,7 @@
 // - HTML, CSS y JS: primero red y caché como respaldo, para recibir siempre la última versión.
 // - Reconocedor de voz Vosk (assets/voz/, ~42 MB): caché propia que NO se borra al cambiar de
 //   versión del juego; se baja una sola vez por navegador (si cambia, subir VOZ_CACHE).
-const VERSION = 'vdc-v20';
+const VERSION = 'vdc-v21';
 const VOZ_CACHE = 'vdc-voz-1';
 const CORE = [
   './',
@@ -33,6 +33,7 @@ const CORE = [
   'src/voice/voice-print.js',
   'src/voice/voice-profiles.js',
   'src/voice/vosk-input.js',
+  'src/voice/menu-voice.js',
   'src/data/scores-store.js',
   'src/data/score-rules.js',
   'manifest.webmanifest',

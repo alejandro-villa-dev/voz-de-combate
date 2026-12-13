@@ -32,7 +32,17 @@ export const VOSK_WORDS = new Set([...Object.keys(WORDS), 'pium']);
 // «pues» y «puedo» sonaban a «fuego», y «tío», «mío», «frío» o «piso» a «pío».
 const DECOYS = ['luego', 'juego', 'comer', 'momento', 'hasta', 'vamos', 'casa', 'días', 'película', 'perro', 'luz', 'verdad', 'mañana', 'hora',
   'pues', 'puedo', 'tío', 'mío', 'pie', 'frío', 'río', 'vio', 'piso', 'acaba', 'estaca'];
-const GRAMMAR = JSON.stringify([...Object.keys(WORDS), ...DECOYS, '[unk]']);
+// Dos listas: en combate solo las órdenes (y «pausa»); en los menús, además, las palabras de
+// navegación. Así «salir» o «menú» nunca se cuelan en plena partida.
+const PAUSE_WORDS = ['pausa', 'pausar', 'detente'];
+const MENU_WORDS = ['jugar', 'nuevo', 'empezar', 'puntuaciones', 'puntuación', 'mejores', 'ajustes', 'configuración', 'opciones',
+  'volver', 'vuelve', 'atrás', 'retroceder', 'regresar', 'borrar', 'usuario', 'jugador', 'jugadores', 'uno', 'dos', 'tres',
+  'sí', 'no', 'cancelar', 'elegir', 'este', 'listo', 'aceptar', 'rechazar', 'continuar', 'seguir', 'salir', 'menú',
+  'otra', 'vez', 'guardar', 'repetir', 'prueba', 'voz', 'de'];
+export const GRAMMARS = {
+  game: JSON.stringify([...Object.keys(WORDS), ...PAUSE_WORDS, ...DECOYS, '[unk]']),
+  menu: JSON.stringify([...new Set([...Object.keys(WORDS), ...PAUSE_WORDS, ...MENU_WORDS, ...DECOYS]), '[unk]']),
+};
 const ENGINE_URL = 'assets/voz/vosk.js';
 const MODEL_URL = 'assets/voz/modelo-es.tar.gz';
 const LOAD_TIMEOUT_MS = 120000; // primera descarga (~42 MB) en conexiones lentas
@@ -162,25 +172,34 @@ export function isVoskSupported() {
  * @param {object} o
  * @param {(cmd:string)=>void} o.onCommand
  * @param {(text:string, isFinal:boolean)=>void} [o.onTranscript]
+ * @param {()=>'game'|'menu'} [o.getMode] qué lista de palabras usar ahora
  */
-export async function createVoskInput(audio, { onCommand, onTranscript = () => {} }) {
+export async function createVoskInput(audio, { onCommand, onTranscript = () => {}, getMode = () => 'game' }) {
   const model = await loadVoskModel();
-  const rec = new model.KaldiRecognizer(16000, GRAMMAR);
-  const tracker = createWordTracker(onCommand);
+  const recs = {};
+  let mode = getMode();
+  let tracker = createWordTracker(onCommand);
   let lastText = '';
-  rec.on('partialresult', (m) => {
-    const list = tracker.partial(m.result.partial ?? '', performance.now());
-    const text = list.filter((w) => w !== '[unk]').join(' ');
-    if (text && text !== lastText) onTranscript(text, false);
-    lastText = text;
-  });
-  rec.on('result', (m) => {
-    const list = tracker.final(m.result.text ?? '');
-    const text = list.filter((w) => w !== '[unk]').join(' ');
-    if (text) onTranscript(text, true);
-    lastText = '';
-  });
-  rec.on('error', (m) => log.warn('Vosk:', m.error));
+  for (const key of Object.keys(GRAMMARS)) {
+    const rec = new model.KaldiRecognizer(16000, GRAMMARS[key]);
+    recs[key] = rec;
+    // Solo cuenta lo que entrega el reconocedor activo (el otro puede cerrar su última frase)
+    rec.on('partialresult', (m) => {
+      if (key !== mode) return;
+      const list = tracker.partial(m.result.partial ?? '', performance.now());
+      const text = list.filter((w) => w !== '[unk]').join(' ');
+      if (text && text !== lastText) onTranscript(text, false);
+      lastText = text;
+    });
+    rec.on('result', (m) => {
+      if (key !== mode) return;
+      const list = tracker.final(m.result.text ?? '');
+      const text = list.filter((w) => w !== '[unk]').join(' ');
+      if (text) onTranscript(text, true);
+      lastText = '';
+    });
+    rec.on('error', (m) => log.warn('Vosk:', m.error));
+  }
 
   let buf = new Float32Array(CHUNK * 2);
   let len = 0;
@@ -193,17 +212,26 @@ export async function createVoskInput(audio, { onCommand, onTranscript = () => {
     buf.set(chunk, len);
     len += chunk.length;
     if (len >= CHUNK) {
-      rec.acceptWaveformFloat(buf.slice(0, len), 16000);
+      const want = getMode();
+      if (want !== mode && recs[want]) {
+        recs[mode].retrieveFinalResult(); // cierra la frase a medias del otro modo (se ignora)
+        mode = want;
+        tracker = createWordTracker(onCommand);
+        lastText = '';
+      }
+      recs[mode].acceptWaveformFloat(buf.slice(0, len), 16000);
       len = 0;
     }
   });
   return {
     stop() {
       stopAudio();
-      try {
-        rec.remove();
-      } catch {
-        /* ya eliminado */
+      for (const rec of Object.values(recs)) {
+        try {
+          rec.remove();
+        } catch {
+          /* ya eliminado */
+        }
       }
     },
   };

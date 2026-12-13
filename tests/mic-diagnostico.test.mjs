@@ -6,11 +6,11 @@ import { micErrorStatus, sensitivityOptions, SENSITIVITY } from '../src/voice/vo
 test('sensibilidad: más % = umbrales más bajos en los tres oídos; 100 % = valores de fábrica', () => {
   const base = sensitivityOptions(100);
   const up = sensitivityOptions(SENSITIVITY.default);
-  assert.equal(SENSITIVITY.default, 115);
+  assert.equal(SENSITIVITY.default, 130); // versión 1.2: micrófono al 130 % por defecto
   assert.ok(up.seg.startDb < base.seg.startDb);
   assert.ok(up.seg.nearDb > base.seg.nearDb);
   assert.ok(up.hiss.riseFactor < base.hiss.riseFactor && up.hiss.minLevel < base.hiss.minLevel);
-  assert.ok(Math.abs(up.sensitivity - 1.15) < 1e-9);
+  assert.ok(Math.abs(up.sensitivity - 1.3) < 1e-9);
   assert.equal(sensitivityOptions(999).sensitivity, 2); // se limita al rango
 });
 import { LevelMeter } from '../src/voice/level-meter.js';

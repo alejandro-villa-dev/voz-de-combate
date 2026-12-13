@@ -43,6 +43,7 @@ JOBS = [
     # HUD: panel vacío de cuatro bahías (base) e icono PIUM. «Barra HUD ejemplo» es solo maqueta.
     ('items/Cápsula de doble disparo-1.png', 'assets/sprites/items/doble.webp', 128, True, 85),
     ('items/Cápsula de recarga de bombas-2.png', 'assets/sprites/items/bombas.webp', 128, True, 85),
+    ('items/Medallón verde de vida extra.png', 'assets/sprites/items/vida.webp', 128, True, 85),
     ('HUD/Panel HUD arcade industrial de cuatro bahías.png', 'assets/hud/panel-hud.webp', 1080, True, 85),
     ('HUD/PIUM explosivo de cómic noventero.png', 'assets/hud/pium-comic.webp', 512, True, 88),
 ]

@@ -16,9 +16,9 @@ const run = (g, secs) => {
   for (let i = 0; i < Math.round(secs / STEP); i++) step(g, STEP);
 };
 
-test('empieza con 3 vidas, score 0, tiempo 0 y carril 0', () => {
+test('empieza con 5 vidas, score 0, tiempo 0 y carril 0', () => {
   const g = game();
-  assert.equal(g.lives, 3);
+  assert.equal(g.lives, 5);
   assert.equal(g.score, 0);
   assert.equal(g.t, 0);
   assert.equal(g.player.lane, 0);
@@ -144,12 +144,12 @@ test('cada vida aguanta 3 disparos: el 3.º quita una vida y reinicia el daño',
   };
   shoot();
   assert.equal(g.player.damage, 1);
-  assert.equal(g.lives, 3);
+  assert.equal(g.lives, 5);
   shoot();
   assert.equal(g.player.damage, 2);
-  assert.equal(g.lives, 3);
+  assert.equal(g.lives, 5);
   shoot();
-  assert.equal(g.lives, 2);
+  assert.equal(g.lives, 4);
   assert.equal(g.player.damage, 0);
 });
 
@@ -267,14 +267,28 @@ import { itemSchedule } from '../src/game/simulation.js';
 
 const dropItem = (g, kind) => g.items.push({ kind, x: g.player.x, y: g.player.y - 5, born: g.clock });
 
-test('cada misión programa al menos 2 ítems de cada tipo antes del jefe', () => {
+test('cada misión programa 5 bombas, 4 dobles disparos y 2 vidas antes del jefe', () => {
   for (const m of MISSIONS) {
     const q = itemSchedule(m);
-    assert.ok(q.filter((i) => i.kind === 'bombas').length >= 2, m.id);
-    assert.ok(q.filter((i) => i.kind === 'doble').length >= 2, m.id);
+    assert.equal(q.filter((i) => i.kind === 'bombas').length, 5, m.id);
+    assert.equal(q.filter((i) => i.kind === 'doble').length, 4, m.id);
+    assert.equal(q.filter((i) => i.kind === 'vida').length, 2, m.id);
     assert.ok(q.every((i) => i.at > 0 && i.at < m.bossAt), m.id);
     assert.deepEqual(q.map((i) => i.at), [...q.map((i) => i.at)].sort((a, b) => a - b));
   }
+});
+
+test('vida extra: +1 vida (+200 pts) hasta un máximo de 9', () => {
+  const g = game();
+  dropItem(g, 'vida');
+  run(g, STEP);
+  assert.equal(g.lives, 6);
+  assert.equal(g.itemPoints, ITEMS.points);
+  for (let i = 0; i < 6; i++) {
+    dropItem(g, 'vida');
+    run(g, STEP);
+  }
+  assert.equal(g.lives, 9);
 });
 
 test('los ítems caen en la misión y se recogen al tocarlos (+200 cada uno, fuera de la fórmula)', () => {

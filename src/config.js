@@ -1,5 +1,8 @@
 // Configuración central del juego. Los valores son ajustables durante las pruebas.
 
+/** Versión del juego (se muestra en el menú; historial en CHANGELOG.md). */
+export const GAME_VERSION = '1.2.0';
+
 export const VIEW = {
   width: 540, // resolución lógica del marco 9:16 completo
   height: 960,
@@ -42,9 +45,10 @@ export const BOMB = {
 // Ítems que caen durante las misiones. Cada uno suma ITEMS.points (se agregan al final, fuera de la fórmula).
 //  - bombas: +1 bomba (hasta BOMB.max)
 //  - doble: 1.ª vez dispara por ambas alas; 2.ª vez balas azules y más rápidas; después ya no cambia nada
+//  - vida: +1 vida (hasta MAX_LIVES)
 export const ITEMS = {
   points: 200,
-  perMission: 2, // cada ítem aparece al menos 2 veces por misión
+  perMission: { bombas: 5, doble: 4, vida: 2 }, // veces que cae cada ítem en cada misión
   size: 46,
   pickRadius: 40,
   speed: 110, // px/s hacia abajo
@@ -52,12 +56,15 @@ export const ITEMS = {
   blueSpeedMul: 1.25, // balas azules: un poco más rápidas
 };
 
-// Aviones jugables (sprites 2D renderizados desde los modelos 3D)
+// Aviones jugables (sprites 2D renderizados desde los modelos 3D).
+// scale: cada imagen se ajusta por su lado más largo, así que el Ala Nocturna (ancha y plana) y el
+// Flecha Negra (largo y angosto) se veían chicos. Con scale quedan de un tamaño promedio parecido,
+// unos algo más grandes que otros. Solo cambia el dibujo: el área de impacto es igual para todos.
 export const PLANES = [
-  { id: 'avion-azul', name: 'Avión Azul', desc: 'Equilibrado. El original del escuadrón.' },
-  { id: 'halcon-gris', name: 'Halcón Gris', desc: 'Furtivo y ágil.' },
-  { id: 'ala-nocturna', name: 'Ala Nocturna', desc: 'Ala volante de gran envergadura.' },
-  { id: 'flecha-negra', name: 'Flecha Negra', desc: 'Largo y veloz.' },
+  { id: 'avion-azul', name: 'Avión Azul', desc: 'Equilibrado. El original del escuadrón.', scale: 1 },
+  { id: 'halcon-gris', name: 'Halcón Gris', desc: 'Furtivo y ágil.', scale: 1 },
+  { id: 'ala-nocturna', name: 'Ala Nocturna', desc: 'Ala volante de gran envergadura.', scale: 1.25 },
+  { id: 'flecha-negra', name: 'Flecha Negra', desc: 'Largo y veloz.', scale: 1.2 },
 ];
 export const ROLL_POSES = ['roll_left_30', 'roll_left_15', 'level', 'roll_right_15', 'roll_right_30'];
 
@@ -69,7 +76,6 @@ export const BOOST = {
 
 export const DIFFICULTY = {
   normal: { scrollSpeed: 90, spawnEvery: 1.8, enemySpeed: 140, enemyFireEvery: 2.6, buildingEvery: 4.5 },
-  dificil: { scrollSpeed: 120, spawnEvery: 1.1, enemySpeed: 190, enemyFireEvery: 1.7, buildingEvery: 3.5 },
 };
 
 // Disparos que aguanta cada enemigo o edificio (aleatorio entre min y max). La bomba los destruye.
@@ -105,7 +111,8 @@ export const BOSS = {
   volleyEvery: 3.2, // s entre cortinas de disparos rectos
 };
 
-export const LIVES = 3;
+export const LIVES = 5; // vidas al empezar
+export const MAX_LIVES = 9; // tope con el ítem de vida extra
 
 // Transiciones entre misiones (el tiempo de juego no corre)
 export const TRANSITION = { intro: 2.5, clear: 3 };

@@ -606,3 +606,42 @@ a { color: var(--gold); }
 @media (prefers-reduced-motion: reduce) {
   .loading-plane { animation-duration: 12s; }
 }
+
+/* ---------- Pantalla de inicio (un toque para activar micrófono y sonido) ---------- */
+.screen--start { justify-content: center; cursor: pointer; }
+.start-cta {
+  margin: 4cqw 0 2cqw;
+  font-size: 5cqw;
+  font-weight: 800;
+  color: var(--amber);
+  animation: start-blink 0.9s infinite alternate;
+}
+
+/* ---------- Barra de voz de los menús ---------- */
+.screen:not(.screen--game):not(.screen--loading):not(.screen--start) { padding-bottom: 16cqw; }
+.voice-bar {
+  position: absolute;
+  z-index: 4;
+  left: 2cqw;
+  right: 2cqw;
+  bottom: 2cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6cqw;
+  padding: 1.4cqw 2.4cqw;
+  border-radius: 2cqw;
+  background: rgba(0, 0, 0, 0.7);
+  border: 0.3cqw solid rgba(77, 255, 136, 0.5);
+  font-size: 3cqw;
+  text-align: left;
+  pointer-events: none;
+}
+.voice-bar[hidden] { display: none; }
+.voice-bar.is-off { border-color: var(--red); }
+.voice-bar.is-ask { border-color: var(--amber); color: var(--amber); font-weight: 700; }
+.voice-bar__heard { color: var(--amber); min-height: 3.6cqw; opacity: 0.9; }
+.voice-hint { color: var(--amber); }
+
+/* Avión iluminado por voz («izquierda» / «derecha») */
+.plane-card.is-focus { border-color: var(--gold); box-shadow: 0 0 0 0.6cqw rgba(255, 196, 0, 0.35); transform: translateY(-0.5cqw); }
+@keyframes start-blink { to { opacity: 0.45; } }

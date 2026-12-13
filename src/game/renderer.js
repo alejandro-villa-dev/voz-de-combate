@@ -48,7 +48,7 @@ export function createRenderer(canvas) {
     ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
   }
 
-  function draw(g, images, { showLanes = true } = {}) {
+  function draw(g, images, { showLanes = true, playerScale = 1 } = {}) {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.imageSmoothingEnabled = true;
 
@@ -94,7 +94,7 @@ export function createRenderer(canvas) {
     for (const it of g.items) {
       const k = g.clock - it.born;
       const y = it.y + Math.sin(k * 4) * 4;
-      ctx.fillStyle = it.kind === 'doble' ? 'rgba(80,220,255,0.28)' : 'rgba(255,170,40,0.28)';
+      ctx.fillStyle = it.kind === 'doble' ? 'rgba(80,220,255,0.28)' : it.kind === 'vida' ? 'rgba(80,255,130,0.3)' : 'rgba(255,170,40,0.28)';
       ctx.beginPath();
       ctx.arc(it.x, y, ITEMS.size * (0.62 + 0.08 * Math.sin(k * 6)), 0, Math.PI * 2);
       ctx.fill();
@@ -137,7 +137,7 @@ export function createRenderer(canvas) {
       // Daño: 0 impactos = color original; 1 = algo rojo; 2 = muy rojo. Destello breve al recibir el disparo.
       const base = images[rollPose(p.vx)];
       const alpha = p.hurtFlash > 0 ? 0.75 : [0, 0.35, 0.6][p.damage] ?? 0.6;
-      drawSprite(alpha > 0 ? tinted(base, alpha) : base, p.x, p.y, PLAYER.size);
+      drawSprite(alpha > 0 ? tinted(base, alpha) : base, p.x, p.y, PLAYER.size * playerScale);
     }
 
     // Nubes por encima de todo (mundo Mar), semitransparentes
@@ -151,7 +151,7 @@ export function createRenderer(canvas) {
       const k = f.t / f.dur;
       if (f.pickup) {
         // Ítem recogido: anillo que se expande y «+200»
-        ctx.strokeStyle = f.pickup === 'doble' ? `rgba(120,230,255,${1 - k})` : `rgba(255,190,60,${1 - k})`;
+        ctx.strokeStyle = f.pickup === 'doble' ? `rgba(120,230,255,${1 - k})` : f.pickup === 'vida' ? `rgba(90,255,140,${1 - k})` : `rgba(255,190,60,${1 - k})`;
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.arc(f.x, f.y, 20 + k * 40, 0, Math.PI * 2);

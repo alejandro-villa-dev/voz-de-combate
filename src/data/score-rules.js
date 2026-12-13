@@ -18,7 +18,7 @@ export const LIMITS = {
   // Lo más que se puede ganar por segundo destruyendo enemigos (en Difícil, misión intensa, sin fallar
   // ninguno salen ~1,7 naves/s × 100 + edificios ≈ 182 pts/s); se deja margen.
   killPointsPerSecond: 220,
-  itemsPerMission: 6, // 2 de cada tipo (bombas y doble disparo) + margen
+  itemsPerMission: 13, // 5 bombas + 4 doble disparo + 2 vidas, + margen
   minMissionSeconds: BOSS_AT - 5, // una misión no se supera antes de que aparezca el jefe (2:50)
   maxMissionSeconds: 900, // 15 min por misión: más que eso no es una partida normal
   nameMax: 12,
