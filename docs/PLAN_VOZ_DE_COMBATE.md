@@ -1,10 +1,10 @@
 # Voz de Combate — plan de implementación para Claude
 
-## Decisiones vigentes (13 de diciembre de 2026, versión 1.2.0)
+## Decisiones vigentes (13 de diciembre de 2026, versión 1.3.0)
 
 Este plan es la especificación original. Donde choque con esta lista, manda la lista:
 
-- **Solo voz para jugar.** No hay botones ni teclado como forma de jugar. El único toque es el de la pantalla de inicio, porque Chrome lo exige para el micrófono y el sonido. **Los menús también van por voz**, con palabras tolerantes («ugar», «juar», «uar» = jugar; «configuración» = ajustes; «atrás» = volver).
+- **Solo voz para jugar.** No hay botones ni teclado como forma de jugar. **Ni siquiera hace falta tocar al empezar:** el micrófono se enciende solo al terminar la carga y, con el micrófono activo, Chrome deja encender el sonido. El toque queda solo como respaldo si el navegador lo bloquea. **Los menús también van por voz**, con palabras tolerantes («ugar», «juar», «uar» = jugar; «configuración» = ajustes; «atrás» = volver).
 - **Debe funcionar con o sin ruido de fondo** y con los equipos tal como vienen: no se toca la configuración de Windows ni los controladores.
 - **Reconocimiento:**
   - reconocedor del navegador (Chrome);
@@ -14,6 +14,8 @@ Este plan es la especificación original. Donde choque con esta lista, manda la 
   - El modelo de Vosk se descarga en la pantalla de carga, antes de todo.
 - **Disparo:** «pium», «disparar», «fuego», «ataca», «atacar» y «pum». En combate «para» y «parar» también disparan. La pausa en combate es «pausa», «detente», «stop» o «alto».
 - **Partida:** **5 vidas** (no 3) y una sola dificultad (**se quitó «Difícil»**). Ítems por misión: 5 bombas, 4 dobles disparos y 2 vidas extra (máximo 9 vidas).
+- **Disparo doble:** la 2.ª vez (azul) suma 2 disparos a cada ráfaga (6 → 8); cada doble siguiente suma 1 más, hasta 12.
+- **Modo de juego:** el ranking muestra si la partida se jugó con Voz, Teclado o Voz/Teclado.
 - **Aviones:** el dibujo de cada avión tiene su propia escala, para que los cuatro se vean de tamaño parecido. El área de impacto es igual para todos.
 - **Micrófono:** sensibilidad por defecto del 130 %. El micrófono queda encendido en los menús.
 - **Versión** visible en el menú; historial en [CHANGELOG.md](../CHANGELOG.md).
@@ -21,7 +23,8 @@ Este plan es la especificación original. Donde choque con esta lista, manda la 
   - Amplify Hosting en **us-east-2**, con despliegue manual por zip y sin conectar GitHub;
   - el juego solo arranca en su dominio de Amplify y en localhost;
   - **no se crean buckets de S3**: Amplify los administra por dentro.
-- **Ranking en línea (Cognito + API Gateway HTTP API + Lambda + DynamoDB):** diseñado, **pendiente de decisión**.
+- **Cuentas con Cognito: hechas.** Grupo de usuarios en us-east-2 con la página de inicio de sesión de Cognito (PKCE, cliente público sin secreto, tokens solo en memoria). Se entra y se registra desde el menú, el ranking y los resultados, también por voz. Direcciones permitidas: Amplify y `http://localhost:8080/` (quitar localhost antes de entregar).
+- **Ranking en línea (API Gateway HTTP API + Lambda + DynamoDB):** diseñado, **pendiente de decisión**.
   - Opción A: CloudFormation (recomendada).
   - Opción B: a mano en la consola.
   - En ambas, el dueño del proyecto crea los recursos en su cuenta.

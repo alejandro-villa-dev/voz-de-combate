@@ -38,7 +38,10 @@ Estado al 13 de diciembre de 2026:
 - [x] Reto que resuelve: permitir jugar un arcade aéreo con comandos de voz durante la partida, de forma inclusiva.
 - [x] Repositorio público de GitHub con código y README. El README debe incluir requisitos, arranque local, comandos, arquitectura, uso de AWS y enlaces.
 - [x] URL pública del juego funcional, verificada desde otra sesión de navegador con el micrófono (probado en otros dispositivos).
-- [ ] Decidir si se agrega el ranking en línea en AWS (Cognito, API Gateway, Lambda y DynamoDB): opción A con CloudFormation u opción B a mano.
+- [x] Cuentas de jugador con Amazon Cognito (registro e inicio de sesión, también por voz), versión 1.3.0 en GitHub.
+- [ ] Subir la versión 1.3.0 a Amplify y actualizar las cabeceras personalizadas (la CSP ahora permite el dominio de Cognito).
+- [ ] Decidir si se agrega el ranking en línea en AWS (API Gateway, Lambda y DynamoDB): opción A con CloudFormation u opción B a mano.
+- [ ] Antes de entregar: quitar `http://localhost:8080/` de las direcciones permitidas del cliente de Cognito.
 - [ ] Documento de AWS con diagrama (`docs/AWS.md`) y capturas del README al día.
 - [ ] Alerta de presupuesto en AWS.
 - [ ] Un video por equipo de máximo 5 minutos. Superar el límite descalifica de la elección del ganador. Incluir objetivos, componentes, demostración funcional y uso de AWS. Si se muestra código, omitir información sensible.

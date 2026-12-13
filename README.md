@@ -139,7 +139,7 @@ Todo en la región **us-east-2 (Ohio)**, la asignada al proyecto. La red de entr
 | Servicio | Para qué | Estado |
 | --- | --- | --- |
 | **AWS Amplify Hosting** | Publicar el juego por HTTPS (necesario para el micrófono), con red de entrega mundial, página 404, cabeceras de seguridad e historial de versiones | ✅ Activo |
-| **Amazon Cognito** | Cuentas de jugador para el ranking en línea (el juego nunca toca contraseñas) | Diseñado, sin crear |
+| **Amazon Cognito** | Registro e inicio de sesión de los jugadores con la página de Cognito (el juego nunca toca contraseñas) | ✅ Activo (versión 1.3.0) |
 | **Amazon API Gateway (HTTP API)** | Puerta de entrada del ranking: revisa la sesión, CORS solo para el dominio del juego y límite de peticiones | Diseñado, sin crear |
 | **AWS Lambda** | Recalcula cada puntuación con las reglas antitrampas, donde el jugador no tiene acceso | Diseñado, sin crear |
 | **Amazon DynamoDB** | Guardar las puntuaciones (NoSQL, cobro por uso) | Diseñado, sin crear |
@@ -177,8 +177,16 @@ aws amplify start-deployment --app-id <app> --branch-name main --job-id <jobId>
 - **Nombres de jugador y del ranking:** solo letras (con acentos y ñ), números, espacio, guion y guion bajo, hasta 12 caracteres. Cualquier otro símbolo (`<`, `"`, `;`…) se elimina, también en nombres guardados que alguien edite a mano ([src/voice/voice-profiles.js](src/voice/voice-profiles.js), [src/data/scores-store.js](src/data/scores-store.js)).
 - **Sin inyección de código (XSS):** todo texto del jugador se pinta como texto (`textContent`), nunca como HTML. La CSP solo permite el código del propio juego.
 - **Sin inyección SQL:** el juego no usa bases de datos SQL. El ranking en línea usaría DynamoDB con valores separados de la consulta.
-- **CORS:** hoy el juego solo se conecta a su propio dominio (`connect-src 'self'`). La API del ranking aceptaría solo `https://main.d2o7sezz9dnx0z.amplifyapp.com`, nunca `*`.
+- **CORS:** el juego solo se conecta a su propio dominio y al dominio de inicio de sesión de Cognito (`connect-src`). La API del ranking aceptaría solo `https://main.d2o7sezz9dnx0z.amplifyapp.com`, nunca `*`.
 - **Sin secretos en el repositorio:** [tools/check-secrets.mjs](tools/check-secrets.mjs) se ejecuta antes de cada commit. Los identificadores de Cognito y la URL de la API son públicos por diseño; no se usan claves de acceso de AWS en el código.
+
+### Cuentas con Amazon Cognito
+
+- **Cómo se entra:** el juego abre la página de inicio de sesión de Cognito (flujo de código con PKCE). La contraseña se escribe solo en Cognito; el juego nunca la ve ([src/auth/cognito-auth.js](src/auth/cognito-auth.js), sin librerías externas).
+- **Sesión:** los tokens se guardan solo en la memoria de la pestaña, nunca en el almacenamiento del navegador ni en pantalla.
+- **Cliente público, sin secreto:** el identificador del grupo de usuarios y del cliente son públicos por diseño; el cliente de Cognito no tiene clave secreta.
+- **Direcciones permitidas:** Cognito solo devuelve al jugador (al entrar y al cerrar sesión) a la dirección oficial de Amplify y, durante el desarrollo, a `http://localhost:8080/`.
+- **Por voz:** en el menú, en el ranking y en los resultados se dice «registrarme», «iniciar sesión» o «cerrar sesión».
 
 ### Seguridad del ranking
 

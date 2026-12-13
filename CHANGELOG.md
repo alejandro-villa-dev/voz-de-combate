@@ -10,6 +10,7 @@ La versión actual se ve abajo del menú principal y en la consola del navegador
   - los tokens solo en memoria, nunca en pantalla;
   - en el menú principal, en «Mejores puntuaciones» y en los resultados («regístrate o inicia sesión para que tu próxima puntuación se guarde en el ranking mundial»);
   - por voz: «iniciar sesión», «entrar», «registrarme», «crear cuenta», «cerrar sesión».
+  - Cognito ya está creado en AWS (us-east-2), con las direcciones de retorno y de cierre de sesión del sitio de Amplify y de localhost. Las puntuaciones todavía se guardan en el navegador; el ranking en línea es el siguiente paso.
 - El menú explica qué decir en los menús y en la partida.
 - **Disparo doble:** la 2.ª vez (azul) suma **2 disparos** a cada ráfaga (6 → 8); cada doble siguiente suma **1 más**, hasta 12.
 - **Modo de juego en el ranking:** columna «Modo» con **Voz**, **Teclado** o **Voz/Teclado**, según cómo se jugó la partida. Las puntuaciones anteriores siguen valiendo.
