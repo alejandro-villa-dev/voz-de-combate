@@ -14,6 +14,8 @@ La versión actual se ve abajo del menú principal y en la consola del navegador
 - **«Mejores puntuaciones»** con pestañas **🌎 Mundial** (pública) y **🏠 Local**; por voz «mundial» o «local».
 - La cuenta muestra el nickname, nunca el correo.
 - Lambda: permiso de solo lectura `cognito-idp:ListUsers` limitado al grupo de usuarios del juego (para el nickname cuando el token no lo trae).
+- **Stack `vdc-ranking` creado en AWS** (CloudFormation, us-east-2, 13/12) por el dueño del proyecto. El juego apunta a su API (`RANKING.apiUrl`) y la CSP (`connect-src`) la permite. Comprobado: consulta pública 200, guardar sin sesión 401, CORS solo para Amplify y localhost. **Primera puntuación real** guardada desde localhost con sesión iniciada: el servidor puso el nickname de la cuenta y el modo «Voz».
+- `infra/ranking.yml` queda solo en ASCII: al subirlo, CloudFormation cambió los acentos por «?». Los mensajes de la Lambda usan escapes (`\u00f3`) y siguen saliendo con acento. Hay una prueba que lo vigila. Aplicado en AWS el 13/12 con un conjunto de cambios revisado (sin reemplazar recursos; la tabla y sus puntuaciones intactas).
 - 17 pruebas nuevas: invitados, sesión, cierre de sesión, multijugador, cambio de cuenta, sesión vencida, fallos de conexión y la Lambda (extraída del propio YAML).
 
 ## 1.3.0 — 13 de diciembre de 2026 (publicada en AWS, despliegue 8)

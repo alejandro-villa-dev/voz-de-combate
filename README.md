@@ -150,16 +150,16 @@ Todo en la región **us-east-2 (Ohio)**, la asignada al proyecto. La red de entr
 | --- | --- | --- |
 | **AWS Amplify Hosting** | Publicar el juego por HTTPS (necesario para el micrófono), con red de entrega mundial, página 404, cabeceras de seguridad e historial de versiones | ✅ Activo |
 | **Amazon Cognito** | Registro e inicio de sesión de los jugadores con la página de Cognito (el juego nunca toca contraseñas) | ✅ Activo (versión 1.3.0) |
-| **Amazon API Gateway (HTTP API)** | Puerta de entrada del ranking: revisa la sesión, CORS solo para el dominio del juego y límite de peticiones | Listo en [infra/ranking.yml](infra/ranking.yml), por crear |
-| **AWS Lambda** | Recalcula cada puntuación con las reglas antitrampas y pone el nickname verificado, donde el jugador no tiene acceso | Listo en [infra/ranking.yml](infra/ranking.yml), por crear |
-| **Amazon DynamoDB** | Guardar las puntuaciones (NoSQL, cobro por uso) | Listo en [infra/ranking.yml](infra/ranking.yml), por crear |
+| **Amazon API Gateway (HTTP API)** | Puerta de entrada del ranking: revisa la sesión, CORS solo para el dominio del juego y límite de peticiones | ✅ Creado (stack `vdc-ranking`) |
+| **AWS Lambda** | Recalcula cada puntuación con las reglas antitrampas y pone el nickname verificado, donde el jugador no tiene acceso | ✅ Creado (stack `vdc-ranking`) |
+| **Amazon DynamoDB** | Guardar las puntuaciones (NoSQL, cobro por uso) | ✅ Creado (stack `vdc-ranking`) |
 
 **Por qué Amplify Hosting y no otra opción:**
 - **S3 + CloudFront a mano:** hace lo mismo, pero son 3 o 4 piezas que conectar a mano, con más riesgo de dejar algo público. Amplify usa S3 y CloudFront por dentro y los administra, así que **no se crearon buckets**.
 - **EC2 o Lightsail:** un servidor encendido las 24 horas, que hay que mantener y que cobra aunque nadie juegue; innecesario para archivos estáticos.
 - **Servicios sin servidor para el ranking** (Cognito, API Gateway, Lambda, DynamoDB): sin uso no hay cobro y caben en la capa gratuita. Se crearían con un archivo de CloudFormation dentro del repositorio, que se borra con un solo paso al terminar.
 
-El ranking mundial se crea con un solo archivo de CloudFormation, [infra/ranking.yml](infra/ranking.yml): tabla, Lambda, permisos mínimos, API y registros de 7 días. Mientras su dirección no esté en `RANKING.apiUrl` ([src/config.js](src/config.js)), el juego usa solo el ranking local ([src/data/scores-store.js](src/data/scores-store.js)) y funciona igual.
+El ranking mundial se crea con un solo archivo de CloudFormation, [infra/ranking.yml](infra/ranking.yml): tabla, Lambda, permisos mínimos, API y registros de 7 días. Está creado como el stack `vdc-ranking` y su dirección está en `RANKING.apiUrl` ([src/config.js](src/config.js)) y en `connect-src` de la CSP. Si esa dirección se deja vacía, el juego usa solo el ranking local ([src/data/scores-store.js](src/data/scores-store.js)) y funciona igual.
 
 ### Despliegue en AWS Amplify Hosting
 

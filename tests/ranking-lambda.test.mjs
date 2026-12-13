@@ -180,3 +180,11 @@ test('Lambda: permisos mínimos en el YAML (sin comodines; ListUsers solo en el 
   assert.match(yml, /Action: cognito-idp:ListUsers\n\s+Resource: !Sub 'arn:\$\{AWS::Partition\}:cognito-idp:\$\{AWS::Region\}:\$\{AWS::AccountId\}:userpool\/\$\{UserPoolId\}'/);
   assert.ok(!/AllowOrigins:\s*\[?\s*['"]?\*/.test(yml), 'CORS nunca abierto a todos');
 });
+
+test('infra/ranking.yml es solo ASCII (al subirlo, CloudFormation cambió los acentos por «?»)', () => {
+  const raw = readFileSync(new URL('../infra/ranking.yml', import.meta.url), 'utf8');
+  const bad = [...raw].filter((c) => c.charCodeAt(0) > 127);
+  assert.equal(bad.length, 0, `caracteres no ASCII: ${[...new Set(bad)].join(' ')}`);
+  // Los mensajes siguen con acento gracias a los escapes \uXXXX del código
+  assert.equal(L.validate({ ...parts, mission: '9-9' }).reason, 'misión desconocida');
+});

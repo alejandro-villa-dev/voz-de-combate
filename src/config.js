@@ -200,5 +200,5 @@ export const AUTH = {
 // de Cognito para guardar y valida todo en el servidor. Al llenarlo, agrega el mismo dominio a
 // connect-src en infra/amplify/custom-headers.yml (y en Amplify → Custom headers).
 export const RANKING = {
-  apiUrl: '',
+  apiUrl: 'https://hiuqmrok3f.execute-api.us-east-2.amazonaws.com',
 };

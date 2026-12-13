@@ -1,28 +1,28 @@
-# Voz de Combate · Ranking mundial en AWS (CloudFormation)
+# Voz de Combate - Ranking mundial en AWS (CloudFormation)
 #
-# Crea todo el ranking en línea de una sola vez (un «stack»):
+# Crea todo el ranking en linea de una sola vez (un "stack"):
 #   - DynamoDB: la tabla de puntuaciones (cobro solo por uso).
-#   - Lambda: recalcula cada puntuación con las reglas antitrampas antes de guardarla.
+#   - Lambda: recalcula cada puntuacion con las reglas antitrampas antes de guardarla.
 #   - Rol de IAM: la Lambda solo puede escribir sus registros y usar ESA tabla.
-#   - API Gateway (HTTP API): la puerta de entrada, con sesión de Cognito para guardar,
-#     CORS solo para el sitio del juego y límite de peticiones.
-#   - CloudWatch Logs: registros de la Lambda, se borran a los 7 días.
+#   - API Gateway (HTTP API): la puerta de entrada, con sesion de Cognito para guardar,
+#     CORS solo para el sitio del juego y limite de peticiones.
+#   - CloudWatch Logs: registros de la Lambda, se borran a los 7 dias.
 #
-# Cognito NO se crea aquí: ya existe y solo se usa (parámetros UserPoolId y UserPoolClientId).
+# Cognito NO se crea aqui: ya existe y solo se usa (parametros UserPoolId y UserPoolClientId).
 #
 # Rutas de la API:
-#   GET  /puntuaciones  → las 20 mejores (público, sin sesión).
-#   POST /partidas      → abre una partida individual del Jugador 1 (requiere sesión de Cognito).
-#   POST /puntuaciones  → guarda la puntuación de esa partida, una sola vez (requiere sesión).
+#   GET  /puntuaciones  -> las 20 mejores (publico, sin sesion).
+#   POST /partidas      -> abre una partida individual del Jugador 1 (requiere sesion de Cognito).
+#   POST /puntuaciones  -> guarda la puntuacion de esa partida, una sola vez (requiere sesion).
 #
-# Identidad: el jugador es su «sub» de Cognito (único; los nicknames pueden repetirse). El nombre
-# del ranking es el nickname de Cognito, leído del token verificado o, si el token no lo trae (el
+# Identidad: el jugador es su "sub" de Cognito (unico; los nicknames pueden repetirse). El nombre
+# del ranking es el nickname de Cognito, leido del token verificado o, si el token no lo trae (el
 # token de acceso no lo incluye), pedido a Cognito con ListUsers. El nombre que mande el navegador
 # se ignora. El correo nunca se guarda ni se muestra.
 #
-# Cómo se sube: consola de AWS → CloudFormation (región Ohio, us-east-2) → Create stack →
-# «Upload a template file» → este archivo. Para borrar todo: Delete stack.
-# No contiene claves ni secretos: los identificadores de Cognito son públicos por diseño.
+# Como se sube: consola de AWS -> CloudFormation (region Ohio, us-east-2) -> Create stack ->
+# "Upload a template file" -> este archivo. Para borrar todo: Delete stack.
+# No contiene claves ni secretos: los identificadores de Cognito son publicos por diseno.
 
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
@@ -45,12 +45,12 @@ Parameters:
     Type: String
     Default: us-east-2_EftHLHXh2
     AllowedPattern: '^us-east-2_[A-Za-z0-9]+$'
-    Description: Identificador del grupo de usuarios de Cognito (público).
+    Description: Identificador del grupo de usuarios de Cognito (publico).
   UserPoolClientId:
     Type: String
     Default: 21hts77lpmfnd2b6cklb29gget
     AllowedPattern: '^[a-z0-9]{20,40}$'
-    Description: Identificador del cliente de aplicación de Cognito (público, sin secreto).
+    Description: Identificador del cliente de aplicacion de Cognito (publico, sin secreto).
   AllowedOrigins:
     Type: CommaDelimitedList
     Default: 'https://main.d2o7sezz9dnx0z.amplifyapp.com,http://localhost:8080'
@@ -62,19 +62,19 @@ Rules:
   SoloOhio:
     Assertions:
       - Assert: !Equals [!Ref 'AWS::Region', us-east-2]
-        AssertDescription: Este stack solo se crea en us-east-2 (Ohio), la región del proyecto.
+        AssertDescription: Este stack solo se crea en us-east-2 (Ohio), la region del proyecto.
 
 Resources:
   ScoresTable:
     Type: AWS::DynamoDB::Table
-    # Delete (no Retain) a propósito: al terminar el hackathon, «Delete stack» debe borrar todo
-    # para que no quede nada cobrando. Los datos son puntuaciones de un juego, no son críticos.
+    # Delete (no Retain) a proposito: al terminar el hackathon, "Delete stack" debe borrar todo
+    # para que no quede nada cobrando. Los datos son puntuaciones de un juego, no son criticos.
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
     Metadata:
       com.aws.cloudformation.Context:
         why: >-
-          Tabla única. Partidas abiertas: pk=RUN#<id>, sk=RUN (vencen solas con TTL «expira»).
+          Tabla unica. Partidas abiertas: pk=RUN#<id>, sk=RUN (vencen solas con TTL "expira").
           Ranking: pk=TOP, sk=<score invertido>#<tiempo>#<id> para leer las 20 mejores con una
           sola Query ordenada.
         must: >-
@@ -102,7 +102,7 @@ Resources:
     UpdateReplacePolicy: Delete
     Metadata:
       com.aws.cloudformation.Context:
-        why: Registros de la Lambda con retención corta para revisar errores sin acumular costo.
+        why: Registros de la Lambda con retencion corta para revisar errores sin acumular costo.
     Properties:
       LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ranking'
       RetentionInDays: 7
@@ -112,7 +112,7 @@ Resources:
     Metadata:
       com.aws.cloudformation.Context:
         why: >-
-          Mínimo privilegio. Solo su grupo de registros, solo esta tabla y solo leer usuarios
+          Minimo privilegio. Solo su grupo de registros, solo esta tabla y solo leer usuarios
           (ListUsers) del grupo de Cognito del juego, para obtener el nickname verificado.
         must: Nunca agregar comodines de acciones ni de recursos.
     Properties:
@@ -149,9 +149,9 @@ Resources:
         why: >-
           Autoridad del servidor: el score nunca se acepta tal como llega; se recalcula con las
           mismas reglas de src/data/score-rules.js. Cada partida se abre en el servidor y su
-          puntuación se acepta una sola vez y solo si el tiempo real transcurrido cuadra. Solo
+          puntuacion se acepta una sola vez y solo si el tiempo real transcurrido cuadra. Solo
           partidas individuales del Jugador 1 (declaradas por el juego: el servidor no puede saber
-          si alguien más estaba frente a la pantalla; la sesión prueba la cuenta, no que jugó solo).
+          si alguien mas estaba frente a la pantalla; la sesion prueba la cuenta, no que jugo solo).
         must: >-
           Las constantes de RULES deben coincidir con src/config.js y src/data/score-rules.js.
           Concurrencia reservada baja (5) para que un abuso no genere costo.
@@ -214,28 +214,28 @@ Resources:
           function validate(e) {
             if (!e || typeof e !== 'object') return bad('formato');
             const { killPoints: k, itemPoints: i, time: t } = e;
-            if (![k, i, t].every(isInt)) return bad('números inválidos');
+            if (![k, i, t].every(isInt)) return bad('n\u00fameros inv\u00e1lidos');
             const idx = RULES.missions.indexOf(e.mission);
-            if (idx < 0) return bad('misión desconocida');
+            if (idx < 0) return bad('misi\u00f3n desconocida');
             const n = idx + 1;
             const world = RULES.worldOf[idx];
             if (!RULES.difficulties.includes(e.difficulty)) return bad('dificultad');
-            if (!RULES.planes.includes(e.plane)) return bad('avión');
+            if (!RULES.planes.includes(e.plane)) return bad('avi\u00f3n');
             if (e.mode != null && !RULES.modes.includes(e.mode)) return bad('modo de juego');
-            if (t < idx * RULES.minMissionSeconds) return bad('demasiado rápido');
+            if (t < idx * RULES.minMissionSeconds) return bad('demasiado r\u00e1pido');
             if (t > n * RULES.maxMissionSeconds) return bad('demasiado largo');
             if (k % RULES.enemyStep !== 0) return bad('puntos de enemigos');
             const fight = Math.min(t, n * RULES.bossAt);
             if (k > RULES.killPointsPerSecond * fight + RULES.bossScore * n) return bad('demasiados enemigos');
-            if (i % RULES.itemPoints !== 0) return bad('puntos de ítems');
-            if (i > RULES.itemPoints * RULES.itemsPerMission * n) return bad('demasiados ítems');
+            if (i % RULES.itemPoints !== 0) return bad('puntos de \u00edtems');
+            if (i > RULES.itemPoints * RULES.itemsPerMission * n) return bad('demasiados \u00edtems');
             const score = Math.round(k * Math.floor(t) * world) + i;
             if (!Number.isSafeInteger(score)) return bad('score');
             return { ok: true, score, world };
           }
 
           // Nickname verificado: del token (ya comprobado por API Gateway) o, si no viene, de Cognito.
-          const nickCache = new Map(); // sub → { name, at } (5 min, para no consultar en cada guardado)
+          const nickCache = new Map(); // sub -> { name, at } (5 min, para no consultar en cada guardado)
           async function nicknameOf(claims) {
             if (typeof claims.nickname === 'string' && claims.nickname.trim()) return cleanName(claims.nickname);
             const sub = claims.sub;
@@ -319,7 +319,7 @@ Resources:
             if (!v.ok) return reply(400, { error: v.reason });
             // El nombre lo pone el servidor (antes de consumir la partida: si Cognito falla, se puede reintentar)
             const name = await nicknameOf(claims);
-            // La partida se consume aquí: solo existe una vez y solo la puede cerrar quien la abrió
+            // La partida se consume aqui: solo existe una vez y solo la puede cerrar quien la abrio
             let run;
             try {
               const r = await db.send(new DeleteItemCommand({
@@ -332,7 +332,7 @@ Resources:
               }));
               run = r.Attributes;
             } catch (err) {
-              if (err.name === 'ConditionalCheckFailedException') return reply(409, { error: 'partida no válida o ya usada' });
+              if (err.name === 'ConditionalCheckFailedException') return reply(409, { error: 'partida no v\u00e1lida o ya usada' });
               throw err;
             }
             const elapsed = (Date.now() - Number(run.ini.N)) / 1000;
@@ -357,7 +357,7 @@ Resources:
             try {
               if (ev.routeKey === 'GET /puntuaciones') return reply(200, { puntuaciones: await top() });
               const claims = ev.requestContext?.authorizer?.jwt?.claims || {};
-              if (typeof claims.sub !== 'string' || !SUB.test(claims.sub)) return reply(401, { error: 'sin sesión' });
+              if (typeof claims.sub !== 'string' || !SUB.test(claims.sub)) return reply(401, { error: 'sin sesi\u00f3n' });
               if (ev.routeKey === 'POST /partidas') return await startRun(claims.sub, readBody(ev));
               if (ev.routeKey === 'POST /puntuaciones') return await saveScore(claims, readBody(ev));
               return reply(404, { error: 'no existe' });
@@ -373,7 +373,7 @@ Resources:
     Type: AWS::ApiGatewayV2::Api
     Metadata:
       com.aws.cloudformation.Context:
-        why: HTTP API (más simple y barata que REST API). CORS lo responde API Gateway.
+        why: HTTP API (mas simple y barata que REST API). CORS lo responde API Gateway.
         must: AllowOrigins nunca debe ser '*'.
     Properties:
       Name: !Sub '${AWS::StackName}-api'
@@ -392,7 +392,7 @@ Resources:
       com.aws.cloudformation.Context:
         why: >-
           API Gateway revisa el token de acceso de Cognito (firma, emisor, vigencia y que sea de
-          este cliente) antes de llamar a la Lambda. Sin sesión válida responde 401 sin costo de Lambda.
+          este cliente) antes de llamar a la Lambda. Sin sesion valida responde 401 sin costo de Lambda.
     Properties:
       ApiId: !Ref HttpApi
       Name: cognito
@@ -440,7 +440,7 @@ Resources:
     Type: AWS::ApiGatewayV2::Stage
     Metadata:
       com.aws.cloudformation.Context:
-        why: Límite de peticiones para frenar abusos y que no haya cobros inesperados.
+        why: Limite de peticiones para frenar abusos y que no haya cobros inesperados.
     Properties:
       ApiId: !Ref HttpApi
       StageName: '$default'
@@ -465,7 +465,7 @@ Resources:
 
 Outputs:
   ApiUrl:
-    Description: Dirección de la API del ranking (va en el juego y en connect-src de la CSP).
+    Description: Direccion de la API del ranking (va en el juego y en connect-src de la CSP).
     Value: !GetAtt HttpApi.ApiEndpoint
   TableName:
     Description: Tabla de puntuaciones en DynamoDB.
