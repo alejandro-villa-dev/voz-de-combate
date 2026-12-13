@@ -65,3 +65,6 @@ desktop.ini
 
 # --- Paquete de despliegue (tools/build-deploy.mjs) ---
 .deploy/
+
+# --- Reconocedor de voz Vosk y su modelo (pesan ~45 MB): node tools/get-vosk.mjs ---
+assets/voz/

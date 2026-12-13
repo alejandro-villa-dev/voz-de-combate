@@ -87,11 +87,13 @@ No hace falta pronunciar perfecto: basta con que se entiendan **al menos 3 letra
 flowchart LR
   MIC[🎤 Micrófono] --> FILT[Filtro de voz<br>ruido y voces lejanas]
   FILT --> REC[Reconocimiento de voz<br>Web Speech API]
+  MIC --> VOSK[Vosk en el navegador<br>lista cerrada de palabras, sin internet]
   MIC --> PRINT[Huella de voz del jugador<br>AudioWorklet + DTW, en el dispositivo]
   MIC --> HISS[Detector de soplido<br>Web Audio]
   REC --> MATCH[Matcher tolerante<br>normaliza, trozos de 3+ letras,<br>alias aprendidos]
   MATCH --> ARB{Árbitro<br>sin duplicados}
   PRINT --> ARB
+  VOSK --> ARB
   ARB --> CMD{Órdenes}
   HISS --> CMD
   CMD --> SIM[Simulación<br>paso fijo 120 Hz]
@@ -101,10 +103,11 @@ flowchart LR
 ```
 
 - **Voz:** la Web Speech API del navegador convierte la voz en texto con resultados parciales, para reaccionar antes de que termines la frase. Un *matcher* propio normaliza gritos y letras alargadas, acepta variantes y errores de pronunciación, reconoce cada orden por trozos de 3 letras o más, une palabras que el reconocedor parte en dos («de recha» → derecha), elige entre varias transcripciones alternativas la que contiene órdenes, ignora palabras comunes («de», «que», «pues») y no cuenta dos veces la misma palabra. El soplido «pushhh» se detecta analizando el audio en tu propio dispositivo (amplificado y sin supresión de ruido, para que responda en ~0,13 s).
-- **Huella de voz:** un reconocedor propio que corre en el dispositivo, sin internet. Convierte el micrófono en un espectro de 20 bandas cada 10 ms (AudioWorklet), corta cada palabra por energía y la compara con las muestras del jugador mediante *Dynamic Time Warping*. Decide mientras todavía hablas (~0,2 s) y descarta lo que suena lejos o se parece al ruido de fondo medido al empezar la prueba, como la TV. Un árbitro junta lo que oyen la huella y el reconocedor del navegador para que una misma palabra no cuente dos veces.
+- **Vosk en el navegador:** un reconocedor de voz de código abierto (Apache 2.0) que corre dentro de la página con WebAssembly, en un Worker aparte. Solo escucha una lista cerrada de palabras (las órdenes y algunos «señuelos» como «luego» o «juego»), así que elige la orden más parecida aunque se grite, se alargue o se pronuncie mal («dereeeecha», «bonba»), y no envía audio a ningún servidor. Una palabra provisional cuenta si se mantiene 250 ms. Se descarga una sola vez (~45 MB) y queda en una caché propia del Service Worker que no se borra con las actualizaciones del juego.
+- **Huella de voz:** un reconocedor propio que corre en el dispositivo, sin internet. Convierte el micrófono en un espectro de 20 bandas cada 10 ms (AudioWorklet), corta cada palabra por energía y la compara con las muestras del jugador mediante *Dynamic Time Warping*. Decide mientras todavía hablas (~0,2 s) y descarta lo que suena lejos o se parece al ruido de fondo medido al empezar la prueba, como la TV. Si otro reconocedor está funcionando, espera a que termines la palabra (se equivoca menos). Un árbitro junta lo que oyen Vosk, la huella y el reconocedor del navegador para que una misma palabra no cuente dos veces.
 - **Diagnóstico del micrófono:** la prueba de voz muestra dos barras («Tu voz» y «Ruido») y mensajes guiados: sin permiso, sin micrófono, micrófono ocupado o desconectado, demasiado ruido, voz muy baja o saturada.
 - **Juego:** HTML, CSS y JavaScript puro con módulos ES, sin frameworks. Canvas 2D con simulación de paso fijo, separada del render, la voz, el audio y los datos.
-- **Liviano:** los aviones y el jefe espacial son **modelos 3D renderizados a sprites 2D** con Blender, y todo el arte se sirve en WebP. Todo el material gráfico pesa **≈1 MB**. La música y los efectos se **sintetizan en tiempo real**, así que no se descarga ningún archivo de audio. Un Service Worker guarda el juego en caché.
+- **Liviano para AWS:** los aviones y el jefe espacial son **modelos 3D renderizados a sprites 2D** con Blender, y todo el arte se sirve en WebP. Todo el material gráfico pesa **≈1 MB**. El reconocedor de voz (~45 MB) se descarga una sola vez por navegador, solo al encender el micrófono; así el sitio cabe en la capa gratuita de Amplify Hosting. La música y los efectos se **sintetizan en tiempo real**, así que no se descarga ningún archivo de audio. Un Service Worker guarda el juego en caché.
 
 ### Uso de AWS
 
@@ -119,11 +122,11 @@ Mientras tanto, las puntuaciones se guardan en el navegador mediante un adaptado
 
 ### Despliegue en AWS Amplify Hosting
 
-- **Qué se publica:** [tools/build-deploy.mjs](tools/build-deploy.mjs) arma un zip solo con lo que el juego sirve: HTML, CSS, JS, imágenes y páginas legales. Nunca incluye herramientas, documentos ni configuración.
+- **Qué se publica:** [tools/build-deploy.mjs](tools/build-deploy.mjs) arma un zip solo con lo que el juego sirve: HTML, CSS, JS, imágenes, el reconocedor de voz y páginas legales. Nunca incluye herramientas, documentos ni configuración.
 - **Cómo se sube:** con un despliegue manual de Amplify (`create-deployment` → subida del zip → `start-deployment`). No se conecta el repositorio de GitHub.
 - **Configuración aplicada:** está en [infra/amplify/](infra/amplify/).
   - **Cabeceras de seguridad:**
-    - CSP estricta: solo scripts del propio juego, sin código incrustado ni de otros dominios;
+    - CSP estricta: solo scripts del propio juego, sin código incrustado ni de otros dominios y sin `eval` (solo se permite WebAssembly, que usa Vosk);
     - HTTPS obligatorio (HSTS);
     - prohibido incrustar el juego en otras páginas;
     - micrófono permitido solo para el propio juego;
@@ -163,12 +166,15 @@ El juego corre en el navegador, así que **ningún dato que llegue desde ahí se
 
 ## Ejecutar en local
 
-Requisitos: **Node.js 18+** y **Google Chrome**. No hay dependencias que instalar.
+Requisitos: **Node.js 18+** y un navegador moderno (mejor **Google Chrome**). No hay dependencias que instalar.
 
 ```bash
-node tools/serve.mjs        # abre http://localhost:8080 en Chrome
-node --test tests/          # 73 pruebas automáticas
+node tools/get-vosk.mjs     # una vez: baja Vosk y el modelo en español a assets/voz/ (no están en git)
+node tools/serve.mjs        # abre http://localhost:8080
+node --test tests/          # 84 pruebas automáticas (incluye más de 300 formas de decir cada orden)
 ```
+
+`get-vosk.mjs` comprueba la huella SHA-256 de cada descarga y adapta el motor para que funcione con la política de seguridad del juego (sin `eval`).
 
 - Pulsa **Juego nuevo**, elige cuántos jugadores son, pulsa **Jugar** junto a tu nombre, elige avión, permite el micrófono y supera la prueba de voz.
 - **Teclado de prueba** (sin voz): ← → mover · Espacio pium · B bomba · ↑ pushhh · Esc pausa.
@@ -197,7 +203,7 @@ tests/                     pruebas de la simulación, el matcher, la huella de v
 
 ## Privacidad
 
-- El micrófono se usa **solo durante la partida** y la voz **no se graba ni se guarda**. En Chrome, el reconocimiento puede procesarse en servidores de Google; la huella de voz se calcula siempre en tu dispositivo.
+- El micrófono se usa **solo durante la partida** y la voz **no se graba ni se guarda**. Vosk y la huella de voz funcionan siempre en tu dispositivo; el reconocimiento de Chrome, que se usa como apoyo, puede procesarse en servidores de Google.
 - La **huella de voz** de cada jugador son números que describen cómo suenan sus órdenes. No permiten reconstruir la voz, nunca salen del navegador y se borran desde Ajustes.
 - **Sin cookies**, sin publicidad y sin analítica. Un aviso permite **Aceptar** o **Rechazar** guardar puntuaciones, volúmenes y voz aprendida en el navegador; si rechazas, el juego funciona igual y no queda nada guardado. Detalles en [legal/](legal/).
 - **El repositorio no contiene credenciales, claves ni tokens** de AWS ni de ningún servicio.
@@ -205,6 +211,7 @@ tests/                     pruebas de la simulación, el matcher, la huella de v
 ## Recursos y autoría
 
 - Código, diseño del juego, música y efectos sintetizados: creados durante la hackathon (11–14 de diciembre de 2026).
+- Reconocimiento de voz en el navegador: [Vosk](https://alphacephei.com/vosk/) y su modelo pequeño en español (Alpha Cephei, Apache 2.0) con [vosk-browser](https://github.com/ccoreilly/vosk-browser) (Apache 2.0). Se descargan con `tools/get-vosk.mjs`; no se copian en este repositorio.
 - Imágenes y modelos 3D: generados con herramientas de IA durante el evento y adaptados al juego (render cenital en Blender y conversión a WebP). Los aviones, enemigos y escenarios son ficticios.
 - Documentación del proyecto: [docs/](docs/).
 

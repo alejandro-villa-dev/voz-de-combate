@@ -39,11 +39,13 @@ export async function createVoicePrint(ctx, stream, { onCommand, onSegment = () 
   let lastActivity = -Infinity;
   let running = true;
 
+  const audioListeners = new Set(); // otros que usan el mismo audio a 16 kHz (Vosk)
   let maxMs = 0; // lo más que tardó procesar un trozo de audio (diagnóstico de tirones)
   node.port.onmessage = (ev) => {
     if (!running) return;
     const t0 = performance.now();
     process(ev.data);
+    for (const fn of audioListeners) fn(ev.data);
     maxMs = Math.max(maxMs, performance.now() - t0);
   };
 
@@ -102,6 +104,11 @@ export async function createVoicePrint(ctx, stream, { onCommand, onSegment = () 
       model = m;
     },
     getModel: () => model,
+    /** Recibe el audio del micrófono ya a 16 kHz. Devuelve cómo dejar de recibirlo. */
+    onAudio(fn) {
+      audioListeners.add(fn);
+      return () => audioListeners.delete(fn);
+    },
     /**
      * ¿Decidir mientras hablas? Rápido, pero a veces se adelanta con la orden equivocada; cuando
      * el reconocedor del navegador funciona, la huella espera a que termines la palabra.

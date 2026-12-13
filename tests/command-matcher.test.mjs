@@ -182,3 +182,13 @@ test('«para» también dispara (sin volver órdenes «separa», «paraguas» ni
   assert.deepEqual(m.matchText('parar'), ['fire']); // «disparar» a medias
   for (const w of ['separa', 'paraguas', 'parada']) assert.equal(m.matchWord(normalize(w)), null, w);
 });
+
+test('alias personales: solo palabras parecidas a la orden («abajo» nunca)', async () => {
+  const { plausibleAlias } = await import('../src/voice/command-matcher.js');
+  for (const [cmd, w] of [['left', 'isquierda'], ['left', 'izquielda'], ['right', 'dereja'], ['right', 'direcha'], ['bomb', 'bomva'], ['fire', 'fuejo'], ['fire', 'pio'], ['launch', 'despegal']]) {
+    assert.ok(plausibleAlias(cmd, w), `${w} → ${cmd}`);
+  }
+  for (const [cmd, w] of [['left', 'abajo'], ['right', 'abajo'], ['bomb', 'abajo'], ['fire', 'abajo'], ['left', 'arriba'], ['right', 'hola'], ['fire', 'luego'], ['bomb', 'nombre']]) {
+    assert.ok(!plausibleAlias(cmd, w), `${w} no es ${cmd}`);
+  }
+});

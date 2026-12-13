@@ -3,7 +3,7 @@
 // Copia SOLO lo que el juego sirve (lo mismo que tools/serve.mjs) a .deploy/site y lo comprime en
 // .deploy/voz-de-combate.zip. Así nunca se suben herramientas, documentos, originales pesados,
 // archivos de configuración ni nada que no sea el juego. La carpeta .deploy/ no se versiona.
-import { cpSync, mkdirSync, rmSync, statSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync, statSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,11 @@ const ZIP = join(OUT, 'voz-de-combate.zip');
 
 // diagnostico-voz.html es una herramienta de desarrollo: solo se usa en local
 const PUBLISH = ['index.html', '404.html', 'manifest.webmanifest', 'sw.js', 'css', 'src', 'assets', 'legal'];
+
+// El reconocedor de voz no está en git: sin él, el juego funcionaría peor en AWS
+for (const f of ['assets/voz/vosk.js', 'assets/voz/modelo-es.tar.gz']) {
+  if (!existsSync(join(ROOT, f))) throw new Error(`Falta ${f}: ejecuta primero node tools/get-vosk.mjs`);
+}
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(SITE, { recursive: true });

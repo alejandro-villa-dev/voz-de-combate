@@ -28,7 +28,7 @@ const BASE_ALIASES = {
   // «pium» y como suele escribirlo el reconocedor («PM», «pi», «pío», «Pío Pío», «yum»…)
   // «para»: así escribe Chrome un «dispara» dicho a medias. Es común en la TV, pero tras la prueba
   // de voz solo cuenta si la huella oyó tu voz cerca del micrófono.
-  fire: ['para', 'pium', 'piu', 'pio', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu',
+  fire: ['para', 'pium', 'pum', 'piu', 'pio', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu',
     'pm', 'pi', 'pim', 'pin', 'pium pium', 'pio pio', 'puim', 'pyum', 'yum', 'ium', 'iun', 'iu', 'piom', 'pion', 'pum pum', 'bim', 'fim',
     // Chrome descarta un «pium» suelto (no es una palabra): también valen palabras reales
     'fuego', 'dispara', 'disparo', 'disparen', 'dispare', 'tiro', 'tiros',
@@ -106,6 +106,26 @@ const PREFIXES = [
   ['left', ['izqu', 'isqu', 'esqu', 'izk', 'isk']],
   ['right', ['derech', 'drech', 'derec']],
 ];
+
+// Palabras de referencia de cada orden (para validar alias personales).
+const CANONICAL = {
+  left: ['izquierda'],
+  right: ['derecha'],
+  fire: ['pium', 'dispara', 'disparar', 'fuego'],
+  bomb: ['bomba'],
+  boost: ['push'],
+  launch: ['despegar', 'despega', 'comienza'],
+};
+
+/**
+ * ¿Una palabra puede ser otra forma de decir esta orden (acento, pronunciación)? Debe parecerse a
+ * la palabra de la orden: «isquierda» sí; «abajo» no, aunque el jugador la repita.
+ */
+export function plausibleAlias(cmd, word) {
+  const w = normalize(word).replace(/ /g, '');
+  if (w.length < 3 || STOP_WORDS.has(w)) return false;
+  return (CANONICAL[cmd] ?? []).some((c) => levenshtein(w, c) <= Math.max(2, Math.floor(c.length * 0.4)));
+}
 
 function levenshtein(a, b) {
   if (a === b) return 0;

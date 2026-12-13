@@ -19,6 +19,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
+  '.gz': 'application/gzip',
 };
 // Solo se sirve lo que usa el juego (no los originales pesados ni herramientas)
 const ALLOWED = ['index.html', '404.html', 'diagnostico-voz.html', 'manifest.webmanifest', 'sw.js', 'css', 'src', 'assets', 'legal'];
@@ -32,6 +33,11 @@ async function notFound(res) {
     res.writeHead(404).end('No encontrado');
   }
 }
+
+// Misma política de seguridad (CSP) que en AWS, leída de infra/amplify/custom-headers.yml
+const CSP = (await readFile(join(ROOT, 'infra', 'amplify', 'custom-headers.yml'), 'utf8'))
+  .match(/Content-Security-Policy'\s*\n\s*value:\s*"([^"]+)"/)?.[1]
+  ?.replace(/;\s*upgrade-insecure-requests/, ''); // en local no hay https
 
 const LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 
@@ -67,6 +73,7 @@ createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': TYPES[extname(file)] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
+      ...(CSP && { 'Content-Security-Policy': CSP }),
     });
     res.end(body);
   } catch {

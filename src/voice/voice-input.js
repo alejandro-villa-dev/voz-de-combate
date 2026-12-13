@@ -1,16 +1,19 @@
-// Entrada de voz: reconocimiento del navegador (Web Speech API) + matcher tolerante +
-// detector de siseo para «pushhh». Emite órdenes: left | right | fire | bomb | boost.
+// Entrada de voz: Vosk (en el propio navegador) + reconocimiento del navegador (Web Speech API)
+// + huella de voz del jugador + detector de siseo para «pushhh».
+// Emite órdenes: left | right | fire | bomb | boost. La primera fuente que reconoce una orden la
+// ejecuta; las demás, si la confirman, no la repiten.
 //
-// Nota de privacidad: en Chrome el reconocimiento puede procesarse en servidores de Google.
-// Si el navegador ofrece reconocimiento en el dispositivo, se usa ese modo.
+// Nota de privacidad: en Chrome el reconocimiento del navegador puede procesarse en servidores de
+// Google. Vosk y la huella de voz funcionan en el equipo, sin enviar audio.
 
 import { prefs } from '../consent.js';
 import { log, cmdName } from '../log.js';
-import { CommandMatcher, CommandStream } from './command-matcher.js';
+import { CommandMatcher, CommandStream, plausibleAlias } from './command-matcher.js';
 import { createHissDetector, HISS_DEFAULTS } from './hiss-detector.js';
 import { SEG_DEFAULTS } from './kws-core.js';
 import { createVoiceFilter, NOISE_FILTER_LEVELS } from './voice-filter.js';
 import { createVoicePrint, isVoicePrintSupported } from './voice-print.js';
+import { createVoskInput, isVoskSupported } from './vosk-input.js';
 
 const ALIASES_KEY = 'vdc.voiceAliases';
 const FILTER_KEY = 'vdc.noiseFilter';
@@ -48,11 +51,23 @@ export function sensitivityOptions(pct) {
 }
 
 export function loadPersonalAliases() {
+  let saved;
   try {
-    return JSON.parse(prefs.get(ALIASES_KEY) || '{}');
+    saved = JSON.parse(prefs.get(ALIASES_KEY) || '{}');
   } catch {
     return {};
   }
+  // Versiones anteriores aprendían cualquier palabra repetida («abajo»): se descartan las que no
+  // se parecen a su orden.
+  const clean = {};
+  for (const [cmd, list] of Object.entries(saved ?? {})) {
+    const ok = (Array.isArray(list) ? list : []).filter((w) => typeof w === 'string' && plausibleAlias(cmd, w));
+    if (ok.length) clean[cmd] = ok;
+    const dropped = (Array.isArray(list) ? list : []).filter((w) => !ok.includes(w));
+    if (dropped.length) log.info(`Alias descartados para «${cmdName(cmd)}» (no se parecen a la orden): ${dropped.map((w) => `«${w}»`).join(', ')}`);
+  }
+  if (JSON.stringify(clean) !== JSON.stringify(saved)) savePersonalAliases(clean);
+  return clean;
 }
 
 export function savePersonalAliases(aliases) {
@@ -87,11 +102,16 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
   let silenceTimer = 0;
   let networkErrors = 0;
   let chromeOk = false; // ¿el reconocedor del navegador está respondiendo?
+  let vosk = null; // reconocedor Vosk en vivo (null = cargando o no disponible)
+  let voskGen = 0; // invalida un Vosk que termina de cargar cuando ya se cambió de micrófono
+  // Con otro reconocedor funcionando, la huella espera a que termines la palabra (se equivoca
+  // menos); si es lo único que queda, decide al instante.
+  const updateEarly = () => print?.setEarly(!(chromeOk || vosk));
   const setChromeOk = (v) => {
     if (v === chromeOk) return;
     chromeOk = v;
-    print?.setEarly(!v); // sin Chrome, la huella decide al instante: es lo único que queda
-    log.debug(v ? 'Reconocedor del navegador activo: la huella espera a que termines la palabra' : 'Sin reconocedor del navegador: la huella decide mientras hablas');
+    updateEarly();
+    log.debug(v ? 'Reconocedor del navegador activo' : 'Sin reconocedor del navegador');
   };
   let enabled = true; // si es false, se oye pero no se emiten órdenes (p. ej. en calibración)
   let noiseLevel = loadNoiseFilter();
@@ -180,6 +200,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
   async function buildFilter() {
     filter?.stop();
     filter = null;
+    stopVosk();
     print?.stop();
     print = null;
     recMic?.getTracks().forEach((t) => t.stop());
@@ -209,7 +230,8 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
         });
         print.setModel(printModel);
         print.setVoiceDb(printVoiceDb);
-        print.setEarly(!chromeOk);
+        updateEarly();
+        startVosk();
       } catch (err) {
         log.warn('Huella de voz no disponible en este navegador:', err?.message ?? err);
         print = null; // navegador sin AudioWorklet: solo Chrome
@@ -245,6 +267,32 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     return true;
   }
 
+  /** Conecta Vosk al audio de la huella (se descarga la primera vez; luego sale de la caché). */
+  function startVosk() {
+    if (!print || !isVoskSupported()) return;
+    const gen = ++voskGen;
+    const audio = print;
+    createVoskInput(audio, {
+      onCommand: (cmd) => emit(cmd, 'vosk'),
+      onTranscript: (text, isFinal) => onTranscript(text, isFinal, 'vosk'),
+    })
+      .then((v) => {
+        if (gen !== voskGen || audio !== print) return v.stop(); // el micrófono cambió mientras cargaba
+        vosk = v;
+        updateEarly();
+        if (networkErrors) onStatus('network-vosk'); // el aviso de «sin voz» ya no aplica
+      })
+      .catch(() => {
+        /* ya se avisó en la consola: sigue Chrome + huella */
+      });
+  }
+
+  function stopVosk() {
+    voskGen++;
+    vosk?.stop();
+    vosk = null;
+  }
+
   function emit(cmd, source) {
     if (!enabled) {
       log.debug(`Orden «${cmdName(cmd)}» ignorada: el reconocimiento está en pausa`);
@@ -252,13 +300,16 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     }
     const now = performance.now();
     while (recent.length && now - recent[0].t > DEDUPE_MS) recent.shift();
-    if (source === 'voice' && printModel && print && !print.heardRecently(1500) && !passGate(now, cmd)) return;
-    const twin = recent.find((r) => !r.used && r.cmd === cmd && r.source !== source);
+    // Chrome y Vosk también oyen la TV: con la huella entrenada, solo vale si se oyó tu voz cerca
+    const heardByText = source === 'voice' || source === 'vosk';
+    if (heardByText && printModel && print && !print.heardRecently(1500) && !passGate(now, cmd)) return;
+    // La misma orden de otra fuente que aún no la había dicho: era la misma palabra, no se repite
+    const twin = recent.find((r) => r.cmd === cmd && !r.sources.has(source));
     if (twin) {
-      twin.used = true; // era la misma orden dicha una vez
+      twin.sources.add(source);
       return;
     }
-    recent.push({ cmd, source, t: now, used: false });
+    recent.push({ cmd, sources: new Set([source]), t: now });
     onCommand(cmd, source);
   }
 
@@ -436,6 +487,7 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     hiss = null;
     filter?.stop();
     filter = null;
+    stopVosk();
     print?.stop();
     print = null;
     recMic?.getTracks().forEach((t) => t.stop());
@@ -474,6 +526,10 @@ export function createVoiceInput({ onCommand, onStatus = () => {}, onTranscript 
     },
     /** ¿Está disponible la huella de voz en este navegador? */
     hasVoicePrint: () => Boolean(print),
+    /** ¿Vosk está escuchando? (reconocimiento sin internet) */
+    hasVosk: () => Boolean(vosk),
+    /** ¿Qué reconocedores de palabras están funcionando ahora? (para confirmar la prueba de voz) */
+    textRecognizers: () => ({ chrome: chromeOk, vosk: Boolean(vosk) }),
     /** Diagnóstico: lo más que tardó la huella en procesar audio (ms) desde la última consulta. */
     printMaxMs: () => print?.takeMaxMs() ?? 0,
     /** Escucha cada palabra que detecta la huella (prueba de voz). Devuelve cómo dejar de escuchar. */

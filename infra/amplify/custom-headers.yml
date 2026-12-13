@@ -1,13 +1,15 @@
 # Cabeceras de seguridad de AWS Amplify Hosting (se aplican con: aws amplify update-app --custom-headers)
 # - CSP: solo scripts, estilos e imágenes del propio juego; nada de otros dominios ni código incrustado.
 #   style-src permite estilos en línea (la página 404 y el aviso de dominio no oficial los usan).
+#   'wasm-unsafe-eval' y worker-src blob: los necesita el reconocedor de voz Vosk (WebAssembly en un
+#   Worker propio); no habilitan eval() de JavaScript.
 # - El juego no se puede incrustar en otras páginas (frame-ancestors / X-Frame-Options).
 # - El micrófono solo lo puede pedir el propio juego; cámara, ubicación y pagos, nadie.
 customHeaders:
   - pattern: '**'
     headers:
       - key: 'Content-Security-Policy'
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+        value: "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
       - key: 'Strict-Transport-Security'
         value: 'max-age=31536000; includeSubDomains'
       - key: 'X-Content-Type-Options'
@@ -34,3 +36,8 @@ customHeaders:
     headers:
       - key: 'Cache-Control'
         value: 'public, max-age=86400'
+  # Modelo de voz (~40 MB): el navegador lo guarda una semana (además de la caché del Service Worker)
+  - pattern: 'assets/voz/*.tar.gz'
+    headers:
+      - key: 'Cache-Control'
+        value: 'public, max-age=604800, immutable'

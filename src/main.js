@@ -337,6 +337,7 @@ const MIC_TEXT = {
   error: 'Error de micrófono',
   network: 'Sin voz del navegador: usa Google Chrome y revisa tu conexión',
   'network-print': 'Voz del navegador sin conexión · sigo con tu huella de voz',
+  'network-vosk': 'Escuchando (reconocimiento en tu equipo, sin internet)',
   installing: 'Descargando reconocimiento de voz en el dispositivo…',
 };
 const checkStatusEl = $('[data-check-status]');
@@ -346,25 +347,27 @@ const voice = createVoiceInput({
   inCombat: () => Boolean(state.game && state.game.status === 'playing' && !state.paused && !state.inStory),
   onCommand: (cmd, source) => {
     // La barrita de abajo también muestra lo que reconoce la huella y el soplido (no solo Chrome)
-    if (source !== 'voice' && !voiceCheck.isRunning()) heardEl.textContent = `✔ ${HEARD_WORD[cmd] ?? cmd} · ${source === 'print' ? 'tu voz' : 'soplido'}`;
-    debugLog(`${cmd} (${source === 'print' ? 'huella' : source === 'voice' ? 'chrome' : 'soplido'})`);
+    if ((source === 'print' || source === 'hiss') && !voiceCheck.isRunning()) heardEl.textContent = `✔ ${HEARD_WORD[cmd] ?? cmd} · ${source === 'print' ? 'tu voz' : 'soplido'}`;
+    debugLog(`${cmd} (${{ print: 'huella', voice: 'chrome', vosk: 'vosk', hiss: 'soplido' }[source] ?? source})`);
     return voiceCheck.isRunning() ? voiceCheck.onCommand(cmd, source) : handleCommand(cmd);
   },
   onStatus: (status, detail) => {
-    if (status === 'network' && voice.hasVoicePrint?.()) status = 'network-print'; // el juego sigue con la huella
+    if (status === 'network' && voice.hasVosk?.()) status = 'network-vosk'; // Vosk no necesita internet
+    else if (status === 'network' && voice.hasVoicePrint?.()) status = 'network-print'; // el juego sigue con la huella
     const msg = `Micrófono: ${MIC_TEXT[status] ?? status}${detail ? ` (${detail})` : ''}`;
-    if (status === 'listening' || status === 'requesting' || status === 'off' || status === 'installing') log.info(msg);
+    const on = status === 'listening' || status === 'network-vosk';
+    if (on || status === 'requesting' || status === 'off' || status === 'installing') log.info(msg);
     else log.warn(msg);
     const text = MIC_TEXT[status] + (status === 'listening' && DEBUG ? ` (${detail})` : status === 'error' && detail ? ` (${detail})` : '');
     micEl.textContent = text;
-    checkStatusEl.textContent = status === 'listening' ? '' : text;
-    micEl.classList.toggle('is-on', status === 'listening');
-    micEl.classList.toggle('is-off', status !== 'listening');
+    checkStatusEl.textContent = on ? '' : text;
+    micEl.classList.toggle('is-on', on);
+    micEl.classList.toggle('is-off', !on);
   },
   onGate: (info) => debugLog(`  filtro de voz cercana: ${info}`),
-  onTranscript: (text, isFinal) => {
-    debugLog(`  chrome oyó «${text.trim()}»${isFinal ? ' [final]' : ''}`);
-    if (voiceCheck.isRunning()) voiceCheck.onTranscript(text, isFinal);
+  onTranscript: (text, isFinal, source = 'chrome') => {
+    debugLog(`  ${source} oyó «${text.trim()}»${isFinal ? ' [final]' : ''}`);
+    if (voiceCheck.isRunning()) voiceCheck.onTranscript(text, isFinal, source);
     heardEl.textContent = `${isFinal ? '✔' : '…'} ${text}`;
   },
 });

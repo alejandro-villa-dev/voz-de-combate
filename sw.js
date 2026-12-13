@@ -1,7 +1,10 @@
 // Service Worker: caché para que el juego cargue al instante y gaste menos datos móviles.
 // - Imágenes (assets/): primero caché (no cambian entre versiones; si cambian, subir VERSION).
 // - HTML, CSS y JS: primero red y caché como respaldo, para recibir siempre la última versión.
-const VERSION = 'vdc-v18';
+// - Reconocedor de voz Vosk (assets/voz/, ~42 MB): caché propia que NO se borra al cambiar de
+//   versión del juego; se baja una sola vez por navegador (si cambia, subir VOZ_CACHE).
+const VERSION = 'vdc-v19';
+const VOZ_CACHE = 'vdc-voz-1';
 const CORE = [
   './',
   'index.html',
@@ -29,6 +32,7 @@ const CORE = [
   'src/voice/kws-worklet.js',
   'src/voice/voice-print.js',
   'src/voice/voice-profiles.js',
+  'src/voice/vosk-input.js',
   'src/data/scores-store.js',
   'src/data/score-rules.js',
   'manifest.webmanifest',
@@ -45,7 +49,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== VOZ_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -54,6 +58,22 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+
+  if (url.pathname.includes('/assets/voz/')) {
+    e.respondWith(
+      caches.open(VOZ_CACHE).then((c) =>
+        c.match(req).then(
+          (hit) =>
+            hit ||
+            fetch(req).then((res) => {
+              if (res.ok && !res.redirected) c.put(req, res.clone());
+              return res;
+            }),
+        ),
+      ),
+    );
+    return;
+  }
 
   if (url.pathname.includes('/assets/')) {
     e.respondWith(

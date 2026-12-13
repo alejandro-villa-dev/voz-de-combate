@@ -14,7 +14,8 @@
 
 import { prefs } from '../consent.js';
 import { log, cmdName } from '../log.js';
-import { CommandMatcher, normalize } from './command-matcher.js';
+import { CommandMatcher, normalize, plausibleAlias } from './command-matcher.js';
+import { VOSK_WORDS } from './vosk-input.js';
 import { loadPersonalAliases, savePersonalAliases } from './voice-input.js';
 import { KeywordModel, dtw } from './kws-core.js';
 
@@ -179,8 +180,20 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
   let chromeOk = 0; // confirmaciones de Chrome en el paso actual
   let tries = 0; // palabras oídas en el paso actual
   let lastSeg = null;
+  let pendingMark = null; // marca para la palabra que aún se está diciendo (Vosk entiende antes de que termine)
 
   const usePrint = () => voice.hasVoicePrint?.() ?? false;
+  /**
+   * ¿Algún reconocedor puede confirmar la palabra de este paso? (Chrome con servicio, o Vosk si la
+   * palabra está en su diccionario: «pium» no lo está). Si puede, solo se aprenden muestras que
+   * confirmó: así no se aprende «abajo» como si fuera «izquierda».
+   */
+  const canConfirm = () => {
+    const r = voice.textRecognizers?.() ?? { chrome: false, vosk: false };
+    // Chrome casi nunca escribe «pium» (no es una palabra): para ese paso solo confirma Vosk
+    const word = step().word;
+    return (r.chrome && word !== 'pium') || (r.vosk && VOSK_WORDS.has(word));
+  };
   const step = () => CHECK_STEPS[stepIdx];
 
   function render() {
@@ -236,10 +249,10 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     okTimer = setTimeout(() => (okBanner.hidden = true), 1400);
   }
 
-  function advance(note) {
+  function advance(note, ok = true) {
     const done = step();
-    log.info(`Prueba de voz: «${done.word}» aprobada → ${note.replace(/^✔\s*/, '')}`);
-    showOk(done);
+    log.info(`Prueba de voz: «${done.word}» ${ok ? 'aprobada' : 'sin aprender'} → ${note.replace(/^✔\s*/, '')}`);
+    if (ok) showOk(done);
     hooks.onStepOk?.(done);
     stepIdx++;
     lastUnknown = null;
@@ -247,6 +260,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     chromeOk = 0;
     tries = 0;
     lastSeg = null;
+    pendingMark = null;
     quietUntil = performance.now() + 1200;
     const next = step();
     heard.textContent = next?.intro ? `${note}. ${next.intro}` : note;
@@ -262,6 +276,21 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     advance(note);
   }
 
+  /**
+   * Marca la palabra que acaba de entender un reconocedor como confirmada (o equivocada).
+   * Chrome responde ~1 s después de que terminas: es la última palabra cortada. Vosk suele
+   * responder mientras todavía hablas: la marca queda en espera para la palabra que termina enseguida.
+   */
+  function markSeg(source, flag) {
+    const now = performance.now();
+    const win = source === 'vosk' ? 700 : 2500;
+    if (lastSeg && now - lastSeg.t < win && !lastSeg.confirmed && !lastSeg.wrong) {
+      lastSeg[flag] = true;
+      return;
+    }
+    if (source === 'vosk') pendingMark = { flag, until: now + 1500 };
+  }
+
   // Cada palabra que detecta la huella de voz
   function onSegment(s) {
     if (!running) return;
@@ -274,6 +303,8 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     const st = step();
     if (!PRINT_KEYS.includes(st.key)) return; // el turbo va por el detector de soplido
     lastSeg = s;
+    if (pendingMark && performance.now() < pendingMark.until) s[pendingMark.flag] = true;
+    pendingMark = null;
     // ¿Es la voz de alguien guardado?
     const pool = mode === 'known' ? [known] : mode === 'identify' ? profiles.filter(hasVoice) : [];
     for (const p of pool) {
@@ -300,7 +331,9 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     heard.textContent =
       tries < SAMPLES_PER_CMD
         ? `${who}Muestra ${tries}/${SAMPLES_PER_CMD}: repite «${st.word}» como lo dices normalmente.`
-        : `Intento ${tries}: repite «${st.word}» con tu voz normal (${MAX_TRIES - tries} intentos más y seguimos).`;
+        : canConfirm() && !chromeOk
+          ? `Aún no te entendí «${st.word}». Dilo claro, como lo dices normalmente.`
+          : `Intento ${tries}: repite «${st.word}» con tu voz normal.`;
   }
 
   /**
@@ -310,7 +343,8 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
    */
   function tryLearn() {
     const st = step();
-    const usable = cands.filter((c) => !c.wrong);
+    const needConfirm = canConfirm();
+    const usable = cands.filter((c) => !c.wrong && (!needConfirm || c.confirmed));
     const set = learnSet(usable, { tries, chromeOk });
     const other = set && session.commands().length ? session.classify(set[0].feats).cmd : null;
     if (set && (!other || other === st.key)) {
@@ -318,7 +352,14 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
       accept(set, `✔ Aprendí cómo dices «${st.word}»`, true);
       return true;
     }
-    if (tries >= MAX_TRIES) {
+    // Seguir sin huella solo si la palabra se entendió alguna vez (o nadie puede confirmarla):
+    // otra palabra repetida («abajo») nunca aprueba el paso.
+    if (needConfirm && !chromeOk && tries >= MAX_TRIES * 2) {
+      // Nunca se queda pegada, pero tampoco aprende otra palabra («abajo») como si fuera la orden
+      advance(`Seguimos: no logré entender «${st.word}», así que no la aprendí. Puedes repetir la prueba cuando quieras`, false);
+      return true;
+    }
+    if (tries >= MAX_TRIES && (!needConfirm || chromeOk >= 1)) {
       // Tu voz varió mucho en esta palabra: se sigue igual, y en la partida la reconoce el navegador
       advance(`✔ Sigamos: «${st.word}» lo reconocerá el navegador (puedes repetir la prueba cuando quieras)`);
       return true;
@@ -425,27 +466,28 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     },
     isRunning: () => running,
 
-    /** Orden reconocida por el reconocedor de Chrome o el detector de siseo. */
+    /** Orden reconocida por Vosk, el reconocedor de Chrome o el detector de siseo. */
     onCommand(cmd, source) {
       if (!running || phase !== 'steps' || performance.now() < quietUntil) return;
+      const byText = source === 'voice' || source === 'vosk'; // reconocedores de palabras
       const st = step();
       // El detector de soplido solo cuenta en su paso: así no tapa lo que se está diciendo
       if (source === 'hiss' && st.cmd !== 'boost') return;
       if (!CHECK_STEPS.some((s) => s.cmd === cmd)) return; // «despegar» no es parte de la prueba
       // Disparar tiene 3 palabras: solo cuenta la que pide este paso («pium» no vale en «fuego»)
-      if (source === 'voice' && cmd === st.cmd && st.said && !(performance.now() - lastTextAt < 1500 && st.said.test(lastText))) {
+      if (byText && cmd === st.cmd && st.said && !(performance.now() - lastTextAt < 1500 && st.said.test(lastText))) {
         heard.textContent = `Eso también dispara, pero ahora toca «${st.word}». ${st.hint}.`;
-        if (lastSeg && performance.now() - lastSeg.t < 2500) lastSeg.wrong = true;
+        markSeg(source, 'wrong');
         return;
       }
       if (cmd !== st.cmd) {
         log.info(`Prueba de voz: se pedía «${st.word}» pero se entendió otra orden («${cmdName(cmd)}»)`);
         // La última palabra oída era otra orden: no sirve como muestra de este paso
-        if (source === 'voice' && lastSeg && performance.now() - lastSeg.t < 2500) lastSeg.wrong = true;
+        if (byText) markSeg(source, 'wrong');
         heard.textContent = `Eso sonó a «${CHECK_STEPS.find((s) => s.cmd === cmd)?.word}». ${st.hint}.`;
         return;
       }
-      if (source === 'voice') voice.calibrateVoice(); // así suena tu voz: lo lejano se ignora
+      if (byText) voice.calibrateVoice(); // así suena tu voz: lo lejano se ignora
       // Sin huella de voz (o en el paso del turbo) basta con que Chrome lo entienda
       if (!usePrint() || !PRINT_KEYS.includes(st.key)) {
         advance(`✔ ¡Entendido: ${st.word}!`);
@@ -453,8 +495,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
       }
       // Con huella: Chrome lo confirma, pero hace falta oír tu voz para aprenderla
       chromeOk++;
-      const recentSeg = lastSeg && performance.now() - lastSeg.t < 2500 ? lastSeg : null;
-      if (recentSeg) recentSeg.confirmed = true;
+      markSeg(source, 'confirmed');
       if (tryLearn()) return;
       if (chromeOk >= CHROME_CONFIRMS) {
         const confirmed = cands.filter((c) => c.confirmed).slice(-SAMPLES_PER_CMD);
@@ -472,7 +513,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
     },
 
     /** Texto oído: si no es ninguna orden y se repite igual, se aprende como alias. */
-    onTranscript(text, isFinal) {
+    onTranscript(text, isFinal, source = 'chrome') {
       lastText = normalize(text).split(' ').slice(-2).join(' ');
       lastTextAt = performance.now();
       if (!running || phase !== 'steps' || performance.now() < quietUntil) return;
@@ -483,6 +524,8 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
       const said = normalize(text);
       if (!said || said.split(' ').length > 2 || said.length < 2) return; // solo palabras sueltas
       if (matcher.matchText(said).length) return; // ya es una orden: lo atiende onCommand
+      // Alias solo desde Chrome (Vosk solo dice palabras de su lista) y si se parece a la orden
+      if (source !== 'chrome' || !plausibleAlias(st.cmd, said)) return;
       if (lastUnknown === said) {
         const aliases = loadPersonalAliases();
         aliases[st.cmd] = [...new Set([...(aliases[st.cmd] ?? []), said])];

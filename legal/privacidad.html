@@ -27,7 +27,10 @@
       al empezar una partida, y lo apagamos al salir al menú.</li>
     <li><b>No grabamos ni guardamos tu voz.</b> El audio se analiza en tiempo real para detectar las órdenes
       «izquierda», «derecha», «pium», «bomba» y el sonido «pushhh».</li>
-    <li>Para convertir la voz en texto usamos el reconocimiento de voz de tu navegador (Web Speech API).
+    <li><b>Reconocimiento en tu dispositivo (Vosk):</b> el juego descarga una sola vez un reconocedor de voz en español
+      (Vosk, de código abierto, licencia Apache 2.0) que funciona dentro de tu navegador. <b>No envía audio a ningún
+      servidor</b> y funciona aunque no tengas internet.</li>
+    <li>Además, si tu navegador lo ofrece, usamos su reconocimiento de voz (Web Speech API) como apoyo.
       <b>En Google Chrome, ese reconocimiento puede procesarse en servidores de Google</b>, según las políticas
       de Google. Si tu navegador ofrece reconocimiento en el propio dispositivo, el juego lo usa.</li>
     <li>El sonido «pushhh» se detecta en tu dispositivo midiendo el volumen y el tono del audio; ese análisis
