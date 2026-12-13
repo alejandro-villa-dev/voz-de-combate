@@ -169,6 +169,11 @@ test('jugadores: nombre y lugar se guardan y se recuperan; lugares repetidos se 
   list[1].name = cleanName('  Sofía   la  piloto larga ', 2);
   assert.equal(list[1].name, 'Sofía la pil');
   assert.equal(cleanName('   ', 3), 'Jugador 3');
+  // Solo letras, números, espacio y guiones: nada de HTML, comillas ni símbolos
+  assert.equal(cleanName('<img src=x onerror=alert(1)>', 1), 'img srcx one'); // sin < > = ( ), máx. 12
+  assert.equal(cleanName('"; DROP TABLE--', 1), 'DROP TABLE--');
+  assert.equal(cleanName('Ñandú José_1', 1), 'Ñandú José_1');
+  assert.equal(cleanName('<>{}', 2), 'Jugador 2');
   const back = parseProfiles(serializeProfiles(list));
   assert.deepEqual(back.map((p) => [p.slot, p.name]), [[1, 'Jugador 1'], [2, 'Sofía la pil']]);
   const dup = JSON.stringify({ v: 1, profiles: [{ id: 'x', slot: 1, name: 'A', model: new KeywordModel().toJSON() }, { id: 'y', slot: 1, name: 'B', model: new KeywordModel().toJSON() }, { id: 'z', name: 'C', model: new KeywordModel().toJSON() }] });

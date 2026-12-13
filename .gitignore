@@ -68,3 +68,6 @@ desktop.ini
 
 # --- Reconocedor de voz Vosk y su modelo (pesan ~45 MB): node tools/get-vosk.mjs ---
 assets/voz/
+
+# --- Notas personales de la entrega (nunca al repo) ---
+privado/

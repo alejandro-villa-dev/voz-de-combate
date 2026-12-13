@@ -127,23 +127,33 @@ flowchart LR
 - **Huella de voz:** un reconocedor propio que corre en el dispositivo, sin internet. Convierte el micrófono en un espectro de 20 bandas cada 10 ms (AudioWorklet), corta cada palabra por energía y la compara con las muestras del jugador mediante *Dynamic Time Warping*. Decide mientras todavía hablas (~0,2 s) y descarta lo que suena lejos o se parece al ruido de fondo medido al empezar la prueba, como la TV. Si otro reconocedor está funcionando, espera a que termines la palabra (se equivoca menos). Un árbitro junta lo que oyen Vosk, la huella y el reconocedor del navegador para que una misma palabra no cuente dos veces.
 - **Diagnóstico del micrófono:** la prueba de voz muestra dos barras («Tu voz» y «Ruido») y mensajes guiados: sin permiso, sin micrófono, micrófono ocupado o desconectado, demasiado ruido, voz muy baja o saturada.
 - **Juego:** HTML, CSS y JavaScript puro con módulos ES, sin frameworks. Canvas 2D con simulación de paso fijo, separada del render, la voz, el audio y los datos.
-- **Liviano para AWS:** los aviones y el jefe espacial son **modelos 3D renderizados a sprites 2D** con Blender, y todo el arte se sirve en WebP. Todo el material gráfico pesa **≈1 MB**. El reconocedor de voz (~45 MB) se descarga una sola vez por navegador, solo al encender el micrófono; así el sitio cabe en la capa gratuita de Amplify Hosting. La música y los efectos se **sintetizan en tiempo real**, así que no se descarga ningún archivo de audio. Un Service Worker guarda el juego en caché.
+- **Liviano para AWS:** los aviones y el jefe espacial son **modelos 3D renderizados a sprites 2D** con Blender, y todo el arte se sirve en WebP. Todo el material gráfico pesa **≈1 MB**. El reconocedor de voz (~45 MB) se descarga una sola vez por navegador, en la pantalla de carga inicial (antes de la prueba de voz, para que nada espere); así el sitio cabe en la capa gratuita de Amplify Hosting. La música y los efectos se **sintetizan en tiempo real**, así que no se descarga ningún archivo de audio. Un Service Worker guarda el juego en caché.
 
 ### Uso de AWS
 
 | Servicio | Para qué | Estado |
 | --- | --- | --- |
-| **AWS Amplify Hosting** | Publicar el juego por HTTPS (necesario para el micrófono), con página 404 y cabeceras de seguridad | ✅ Activo |
-| **Amazon Cognito** | Cuentas de jugador para el ranking en línea | Pendiente |
-| **Amazon API Gateway + AWS Lambda** | API del ranking con validación en el servidor | Pendiente |
-| **Amazon DynamoDB** | Guardar las puntuaciones | Pendiente |
+Todo en la región **us-east-2 (Ohio)**, la asignada al proyecto. La red de entrega de Amplify sirve el juego rápido en todo el mundo.
+
+| Servicio | Para qué | Estado |
+| --- | --- | --- |
+| **AWS Amplify Hosting** | Publicar el juego por HTTPS (necesario para el micrófono), con red de entrega mundial, página 404, cabeceras de seguridad e historial de versiones | ✅ Activo |
+| **Amazon Cognito** | Cuentas de jugador para el ranking en línea (el juego nunca toca contraseñas) | Diseñado, sin crear |
+| **Amazon API Gateway (HTTP API)** | Puerta de entrada del ranking: revisa la sesión, CORS solo para el dominio del juego y límite de peticiones | Diseñado, sin crear |
+| **AWS Lambda** | Recalcula cada puntuación con las reglas antitrampas, donde el jugador no tiene acceso | Diseñado, sin crear |
+| **Amazon DynamoDB** | Guardar las puntuaciones (NoSQL, cobro por uso) | Diseñado, sin crear |
+
+**Por qué Amplify Hosting y no otra opción:**
+- **S3 + CloudFront a mano:** hace lo mismo, pero son 3 o 4 piezas que conectar a mano, con más riesgo de dejar algo público. Amplify usa S3 y CloudFront por dentro y los administra, así que **no se crearon buckets**.
+- **EC2 o Lightsail:** un servidor encendido las 24 horas, que hay que mantener y que cobra aunque nadie juegue; innecesario para archivos estáticos.
+- **Servicios sin servidor para el ranking** (Cognito, API Gateway, Lambda, DynamoDB): sin uso no hay cobro y caben en la capa gratuita. Se crearían con un archivo de CloudFormation dentro del repositorio, que se borra con un solo paso al terminar.
 
 Mientras tanto, las puntuaciones se guardan en el navegador mediante un adaptador con la misma interfaz que usará la API de AWS ([src/data/scores-store.js](src/data/scores-store.js)).
 
 ### Despliegue en AWS Amplify Hosting
 
 - **Qué se publica:** [tools/build-deploy.mjs](tools/build-deploy.mjs) arma un zip solo con lo que el juego sirve: HTML, CSS, JS, imágenes, el reconocedor de voz y páginas legales. Nunca incluye herramientas, documentos ni configuración.
-- **Cómo se sube:** con un despliegue manual de Amplify (`create-deployment` → subida del zip → `start-deployment`). No se conecta el repositorio de GitHub.
+- **Cómo se sube:** con un despliegue manual de Amplify. Desde la consola (Amplify → app → rama `main` → **Deploy updates** → arrastrar el zip) o desde la terminal (`create-deployment` → subida del zip → `start-deployment`). No se conecta el repositorio de GitHub: el repositorio es público para revisarlo y el juego solo se publica en AWS.
 - **Configuración aplicada:** está en [infra/amplify/](infra/amplify/).
   - **Cabeceras de seguridad:**
     - CSP estricta: solo scripts del propio juego, sin código incrustado ni de otros dominios y sin `eval` (solo se permite WebAssembly, que usa Vosk);
@@ -160,6 +170,14 @@ aws amplify create-deployment --app-id <app> --branch-name main     # devuelve j
 curl -X PUT -H "Content-Type: application/zip" --data-binary @.deploy/voz-de-combate.zip "<zipUploadUrl>"
 aws amplify start-deployment --app-id <app> --branch-name main --job-id <jobId>
 ```
+
+### Seguridad de las entradas
+
+- **Nombres de jugador y del ranking:** solo letras (con acentos y ñ), números, espacio, guion y guion bajo, hasta 12 caracteres. Cualquier otro símbolo (`<`, `"`, `;`…) se elimina, también en nombres guardados que alguien edite a mano ([src/voice/voice-profiles.js](src/voice/voice-profiles.js), [src/data/scores-store.js](src/data/scores-store.js)).
+- **Sin inyección de código (XSS):** todo texto del jugador se pinta como texto (`textContent`), nunca como HTML. La CSP solo permite el código del propio juego.
+- **Sin inyección SQL:** el juego no usa bases de datos SQL. El ranking en línea usaría DynamoDB con valores separados de la consulta.
+- **CORS:** hoy el juego solo se conecta a su propio dominio (`connect-src 'self'`). La API del ranking aceptaría solo `https://main.d2o7sezz9dnx0z.amplifyapp.com`, nunca `*`.
+- **Sin secretos en el repositorio:** [tools/check-secrets.mjs](tools/check-secrets.mjs) se ejecuta antes de cada commit. Los identificadores de Cognito y la URL de la API son públicos por diseño; no se usan claves de acceso de AWS en el código.
 
 ### Seguridad del ranking
 

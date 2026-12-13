@@ -2,6 +2,11 @@
 
 La versión actual se ve abajo del menú principal y en la consola del navegador.
 
+## Sin publicar
+
+- Los nombres de los jugadores solo aceptan letras, números, espacio y guiones (como el ranking). Los nombres guardados también se limpian.
+- El formulario para guardar la puntuación rechaza en pantalla los caracteres no permitidos.
+
 ## 1.2.0 — 12 de diciembre de 2026
 
 - **Menús por voz.** Todo se maneja con la voz después de un solo toque en la pantalla de inicio (Chrome lo exige para usar el micrófono y el sonido).

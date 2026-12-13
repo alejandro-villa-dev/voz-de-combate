@@ -34,6 +34,7 @@ export function parseProfiles(raw) {
       else used.add(p.slot);
     }
     for (const p of list) if (!p.slot) p.slot = freeSlot(list);
+    for (const p of list) p.name = cleanName(p.name, p.slot); // un nombre editado a mano también se limpia
     return list.sort((a, b) => a.slot - b.slot);
   } catch {
     return [];
@@ -69,7 +70,13 @@ export function freeSlot(profiles) {
 
 /** Nombre de jugador limpio: sin espacios de más, máx. 12 letras; vacío = «Jugador N». */
 export function cleanName(name, slot) {
-  const n = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+  // Solo letras (con acentos y ñ), números, espacio, guion y guion bajo: lo mismo que acepta el ranking
+  const n = String(name ?? '')
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N} _-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, NAME_MAX);
   return n || `Jugador ${slot}`;
 }
 

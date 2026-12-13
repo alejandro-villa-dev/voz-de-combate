@@ -1,12 +1,47 @@
 # Voz de Combate — plan de implementación para Claude
 
+## Decisiones vigentes (13 de diciembre de 2026, versión 1.2.0)
+
+Este plan es la especificación original. Donde choque con esta lista, manda la lista:
+
+- **Solo voz para jugar.** No hay botones ni teclado como forma de jugar. El único toque es el de la pantalla de inicio, porque Chrome lo exige para el micrófono y el sonido. **Los menús también van por voz**, con palabras tolerantes («ugar», «juar», «uar» = jugar; «configuración» = ajustes; «atrás» = volver).
+- **Debe funcionar con o sin ruido de fondo** y con los equipos tal como vienen: no se toca la configuración de Windows ni los controladores.
+- **Reconocimiento:**
+  - reconocedor del navegador (Chrome);
+  - **Vosk** dentro del navegador, sin internet, con una lista de palabras para los menús y otra para el combate;
+  - **huella de voz** por jugador (hasta 3 jugadores);
+  - detector de soplido.
+  - El modelo de Vosk se descarga en la pantalla de carga, antes de todo.
+- **Disparo:** «pium», «disparar», «fuego», «ataca», «atacar» y «pum». En combate «para» y «parar» también disparan. La pausa en combate es «pausa», «detente», «stop» o «alto».
+- **Partida:** **5 vidas** (no 3) y una sola dificultad (**se quitó «Difícil»**). Ítems por misión: 5 bombas, 4 dobles disparos y 2 vidas extra (máximo 9 vidas).
+- **Aviones:** el dibujo de cada avión tiene su propia escala, para que los cuatro se vean de tamaño parecido. El área de impacto es igual para todos.
+- **Micrófono:** sensibilidad por defecto del 130 %. El micrófono queda encendido en los menús.
+- **Versión** visible en el menú; historial en [CHANGELOG.md](../CHANGELOG.md).
+- **AWS:**
+  - Amplify Hosting en **us-east-2**, con despliegue manual por zip y sin conectar GitHub;
+  - el juego solo arranca en su dominio de Amplify y en localhost;
+  - **no se crean buckets de S3**: Amplify los administra por dentro.
+- **Ranking en línea (Cognito + API Gateway HTTP API + Lambda + DynamoDB):** diseñado, **pendiente de decisión**.
+  - Opción A: CloudFormation (recomendada).
+  - Opción B: a mano en la consola.
+  - En ambas, el dueño del proyecto crea los recursos en su cuenta.
+- **Reglas de trabajo:**
+  - cero costo fuera de la capa gratuita;
+  - nunca claves ni tokens en el repositorio;
+  - todo lo publicado respeta las bases del evento;
+  - sí explícito antes de cada acción en AWS o subida a GitHub.
+- **Seguridad de entradas:**
+  - nombres limitados a letras, números, espacio y guiones (12 caracteres) y pintados como texto;
+  - CSP estricta;
+  - CORS de la futura API limitado al dominio del juego.
+
 ## Objetivo
 
 Construir un shooter arcade 2D de vista cenital con desplazamiento vertical. El marco completo de juego, incluida la franja inferior, es vertical **9:16**. La misma versión web debe funcionar en navegador de PC y Android. La voz es una mecánica del juego. Los comandos de voz «izquierda» y «derecha» controlan el movimiento lateral y «pium» activa el disparo.
 
 ## Alcance completo
 
-Claude debe implementar y validar el juego descrito aquí por fases. La prueba inicial es un tramo técnico previo. La campaña jugable tiene **seis misiones en este orden: Tierra 1, Tierra 2, Mar 1, Mar 2, Espacio 1 y Espacio 2**. Cada partida empieza con 3 vidas, cronómetro y score en cero, y el avión en el carril 0. Usa los recursos existentes, registra las pruebas pendientes y completa primero la versión local.
+Claude debe implementar y validar el juego descrito aquí por fases. La prueba inicial es un tramo técnico previo. La campaña jugable tiene **seis misiones en este orden: Tierra 1, Tierra 2, Mar 1, Mar 2, Espacio 1 y Espacio 2**. Cada partida empieza con 5 vidas (decisión del 12/12; antes 3), cronómetro y score en cero, y el avión en el carril 0. Usa los recursos existentes, registra las pruebas pendientes y completa primero la versión local.
 
 ## Primera tarea para Claude: prueba local
 
@@ -32,7 +67,7 @@ Claude debe implementar y validar el juego descrito aquí por fases. La prueba i
 
 | Pantalla | Contenido |
 | --- | --- |
-| Principal | **Juego nuevo**, dificultad **Normal / Difícil** y **Ajustes**. |
+| Principal | **Juego nuevo**, **Mejores puntuaciones** y **Ajustes** (la dificultad «Difícil» se quitó en la versión 1.2). |
 | Ajustes | Volumen de **Sonido** (efectos), volumen de **Música** y **Volver**. |
 
 Selecciona **Normal** al iniciar por defecto. Juego nuevo inicia la partida con la dificultad seleccionada. Persiste los dos volúmenes en el navegador y aplica cada uno a su canal. Propón diferencias de dificultad en una configuración central, con valores ajustables durante las pruebas.
@@ -41,7 +76,7 @@ Selecciona **Normal** al iniciar por defecto. Juego nuevo inicia la partida con 
 
 | Indicador | Comportamiento |
 | --- | --- |
-| Vidas | Empieza con **3 vidas**. Actualiza el HUD al perder una. Con 0 vidas termina la partida. |
+| Vidas | Empieza con **5 vidas** (máximo 9 con el ítem de vida extra). Actualiza el HUD al perder una. Con 0 vidas termina la partida. |
 | Tiempo | Cronómetro transcurrido desde 00:00. Se propone acumular el tiempo activo de la partida y detenerlo durante pausas y transiciones. |
 | Puntuación | Empieza en 0, se actualiza durante la partida y genera el **score final** al terminar. Los valores por acción quedan por definir. |
 | PIUM | Medidor de tres cargas para las ráfagas de voz. |

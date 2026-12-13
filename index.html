@@ -241,7 +241,7 @@
         <p class="small" data-result-time></p>
         <form class="save-score" data-save-form hidden>
           <label>¡Entraste al top 20! Tu nombre:
-            <input name="name" maxlength="12" autocomplete="nickname" required>
+            <input name="name" maxlength="12" autocomplete="nickname" pattern="[\p{L}\p{N} _\-]{1,12}" title="Hasta 12 letras, números, espacios o guiones" required>
           </label>
           <button class="btn btn--primary" type="submit">Guardar</button>
         </form>

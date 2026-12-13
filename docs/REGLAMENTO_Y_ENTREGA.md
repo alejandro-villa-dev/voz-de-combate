@@ -31,11 +31,16 @@ El diagrama de arquitectura se valora y es opcional. Inclúyelo en el README si 
 
 ## Lista de entrega
 
-- [ ] Título del proyecto.
-- [ ] Descripción breve.
-- [ ] Reto que resuelve: permitir jugar un arcade aéreo con comandos de voz durante la partida.
-- [ ] Repositorio público de GitHub con código y README. El README debe incluir requisitos, arranque local, comandos, arquitectura, uso de AWS y enlaces.
-- [ ] URL pública del juego funcional, verificada desde otra sesión de navegador con el micrófono.
+Estado al 13 de diciembre de 2026:
+
+- [x] Título del proyecto: **Voz de Combate**.
+- [x] Descripción breve (redactada).
+- [x] Reto que resuelve: permitir jugar un arcade aéreo con comandos de voz durante la partida, de forma inclusiva.
+- [x] Repositorio público de GitHub con código y README. El README debe incluir requisitos, arranque local, comandos, arquitectura, uso de AWS y enlaces.
+- [x] URL pública del juego funcional, verificada desde otra sesión de navegador con el micrófono (probado en otros dispositivos).
+- [ ] Decidir si se agrega el ranking en línea en AWS (Cognito, API Gateway, Lambda y DynamoDB): opción A con CloudFormation u opción B a mano.
+- [ ] Documento de AWS con diagrama (`docs/AWS.md`) y capturas del README al día.
+- [ ] Alerta de presupuesto en AWS.
 - [ ] Un video por equipo de máximo 5 minutos. Superar el límite descalifica de la elección del ganador. Incluir objetivos, componentes, demostración funcional y uso de AWS. Si se muestra código, omitir información sensible.
 - [ ] Integrantes y envío en el canal oficial de Código Facilito antes del cierre.
 
