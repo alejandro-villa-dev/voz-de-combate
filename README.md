@@ -67,6 +67,16 @@ En combate, **«para»** y **«parar»** disparan y no pausan: el reconocedor su
 - Cada jugador puede **repetir la prueba de voz** cuando quiera, desde la lista de jugadores, desde la pausa o desde la propia prueba.
 - En **Ajustes** se elige la **sensibilidad del micrófono** (50–200 %), el **filtro de ruido** (TV, voces lejanas) y se pueden **borrar las voces guardadas**.
 
+### Invitados, cuenta y ranking mundial (versión 1.4)
+
+- **Sin sesión**, los jugadores 1, 2 y 3 son **invitados**: juegan igual y sus puntuaciones van al **ranking local** (este navegador).
+- **Con sesión de Cognito**, el **Jugador 1** toma el **nickname** de la cuenta (no se edita en el juego mientras dure la sesión) y se marca con 🔒. Los jugadores 2 y 3 siguen como invitados con su nombre. Las huellas de voz no se tocan.
+- **Al cerrar sesión** vuelve a verse el nombre local original del Jugador 1: el nickname solo se muestra encima, nunca lo reemplaza.
+- **Ranking mundial:** solo entran las partidas **individuales** (1 jugador configurado) del **Jugador 1 con sesión**, con la misma cuenta al empezar y al terminar, y con la puntuación validada por el servidor. Las partidas de 2 o 3 jugadores van solo al ranking local.
+- El juego **avisa antes de despegar** (en «Elige tu avión») y en los resultados si la partida solo cuenta para el ranking local.
+- Si la sesión vence o AWS no responde, la partida termina igual y el resultado se conserva en el ranking local.
+- **«Mejores puntuaciones»** tiene dos pestañas: **🌎 Mundial** (consulta pública) y **🏠 Local**. Por voz: «mundial» o «local». Top 20, con desempate por menor tiempo, y el modo de juego (Voz, Teclado o Voz/Teclado). En el ranking nunca aparece el correo: solo el nickname.
+
 ## Capturas
 
 | Menú | Elige tu avión | Prueba de voz |
@@ -140,16 +150,16 @@ Todo en la región **us-east-2 (Ohio)**, la asignada al proyecto. La red de entr
 | --- | --- | --- |
 | **AWS Amplify Hosting** | Publicar el juego por HTTPS (necesario para el micrófono), con red de entrega mundial, página 404, cabeceras de seguridad e historial de versiones | ✅ Activo |
 | **Amazon Cognito** | Registro e inicio de sesión de los jugadores con la página de Cognito (el juego nunca toca contraseñas) | ✅ Activo (versión 1.3.0) |
-| **Amazon API Gateway (HTTP API)** | Puerta de entrada del ranking: revisa la sesión, CORS solo para el dominio del juego y límite de peticiones | Diseñado, sin crear |
-| **AWS Lambda** | Recalcula cada puntuación con las reglas antitrampas, donde el jugador no tiene acceso | Diseñado, sin crear |
-| **Amazon DynamoDB** | Guardar las puntuaciones (NoSQL, cobro por uso) | Diseñado, sin crear |
+| **Amazon API Gateway (HTTP API)** | Puerta de entrada del ranking: revisa la sesión, CORS solo para el dominio del juego y límite de peticiones | Listo en [infra/ranking.yml](infra/ranking.yml), por crear |
+| **AWS Lambda** | Recalcula cada puntuación con las reglas antitrampas y pone el nickname verificado, donde el jugador no tiene acceso | Listo en [infra/ranking.yml](infra/ranking.yml), por crear |
+| **Amazon DynamoDB** | Guardar las puntuaciones (NoSQL, cobro por uso) | Listo en [infra/ranking.yml](infra/ranking.yml), por crear |
 
 **Por qué Amplify Hosting y no otra opción:**
 - **S3 + CloudFront a mano:** hace lo mismo, pero son 3 o 4 piezas que conectar a mano, con más riesgo de dejar algo público. Amplify usa S3 y CloudFront por dentro y los administra, así que **no se crearon buckets**.
 - **EC2 o Lightsail:** un servidor encendido las 24 horas, que hay que mantener y que cobra aunque nadie juegue; innecesario para archivos estáticos.
 - **Servicios sin servidor para el ranking** (Cognito, API Gateway, Lambda, DynamoDB): sin uso no hay cobro y caben en la capa gratuita. Se crearían con un archivo de CloudFormation dentro del repositorio, que se borra con un solo paso al terminar.
 
-Mientras tanto, las puntuaciones se guardan en el navegador mediante un adaptador con la misma interfaz que usará la API de AWS ([src/data/scores-store.js](src/data/scores-store.js)).
+El ranking mundial se crea con un solo archivo de CloudFormation, [infra/ranking.yml](infra/ranking.yml): tabla, Lambda, permisos mínimos, API y registros de 7 días. Mientras su dirección no esté en `RANKING.apiUrl` ([src/config.js](src/config.js)), el juego usa solo el ranking local ([src/data/scores-store.js](src/data/scores-store.js)) y funciona igual.
 
 ### Despliegue en AWS Amplify Hosting
 
@@ -187,6 +197,7 @@ aws amplify start-deployment --app-id <app> --branch-name main --job-id <jobId>
 - **Cliente público, sin secreto:** el identificador del grupo de usuarios y del cliente son públicos por diseño; el cliente de Cognito no tiene clave secreta.
 - **Direcciones permitidas:** Cognito solo devuelve al jugador (al entrar y al cerrar sesión) a la dirección oficial de Amplify y, durante el desarrollo, a `http://localhost:8080/`.
 - **Por voz:** en el menú, en el ranking y en los resultados se dice «registrarme», «iniciar sesión» o «cerrar sesión».
+- **Qué se usa de la cuenta:** solo el identificador único (`sub`) y el **nickname** (atributo obligatorio al registrarse). El `sub` es la identidad del jugador, porque los nicknames pueden repetirse. El correo nunca se muestra ni se guarda en el ranking.
 
 ### Seguridad del ranking
 
@@ -203,8 +214,10 @@ El juego corre en el navegador, así que **ningún dato que llegue desde ahí se
 - **Ranking local:** cada puntuación lleva un sello calculado con sus datos; si se edita a mano o se agrega una inventada, deja de mostrarse.
 - **Sin atajos en producción:** los parámetros de prueba (`?demo` juega solo, `?mision=` salta misiones, `?jefe`, `?debug`) solo funcionan en localhost. El estado de la partida no queda expuesto en la consola.
 - **En AWS (ranking en línea):** las mismas reglas corren en la **Lambda**, donde el jugador no tiene acceso.
-  - Solo pueden guardar puntuaciones los jugadores con sesión de **Cognito**.
-  - Cada partida se abre en el servidor y su puntuación se acepta **una sola vez** y solo si el tiempo real transcurrido cuadra con el tiempo declarado.
+  - Solo pueden guardar puntuaciones los jugadores con sesión de **Cognito**. API Gateway comprueba el token (firma, emisor, vigencia y cliente) antes de llamar a la Lambda.
+  - Cada partida se abre en el servidor a nombre del `sub` de quien la abre, y su puntuación se acepta **una sola vez**, solo de esa misma cuenta y solo si el tiempo real transcurrido cuadra con el tiempo declarado.
+  - **El nombre lo pone el servidor:** el nickname sale del token verificado o, si el token no lo trae (el token de acceso no lo incluye), se pide a Cognito con `ListUsers` (permiso de solo lectura, limitado al grupo de usuarios del juego). El nombre que mande el navegador se ignora.
+  - **Solo partidas individuales:** el servidor rechaza partidas declaradas con 2 o 3 jugadores o de otro jugador que no sea el 1. Es lo que declara el juego: la sesión prueba quién es la cuenta, **no** garantiza que esa persona jugó sola frente a la pantalla.
   - **API Gateway** limita la cantidad de peticiones.
   - **DynamoDB** solo lo escribe la Lambda.
 - **Página 404:** cualquier dirección que no existe (`/login`, `/admin`…) muestra [404.html](404.html), sin repetir lo que se escribió.
@@ -239,13 +252,16 @@ src/game/                  simulación (paso fijo), render en Canvas y carga de 
 src/voice/                 reconocimiento, matcher tolerante, filtro de voz, huella de voz (kws-*),
                            perfiles de jugador, detector de soplido, prueba de voz
 src/audio/                 motor de audio, efectos y música sintetizados
-src/hud/  src/data/        HUD en HTML y adaptador de puntuaciones
+src/hud/  src/data/        HUD en HTML, reglas del score, ranking local y cliente del ranking mundial
+src/auth/                  inicio de sesión con Cognito (PKCE, sin librerías)
 legal/                     privacidad y micrófono, términos, cookies y almacenamiento
 tools/                     servidor local, paquete de despliegue, render de sprites en Blender, conversión a WebP
 infra/amplify/             cabeceras de seguridad y regla 404 de AWS Amplify Hosting
+infra/ranking.yml          ranking mundial en CloudFormation (DynamoDB, Lambda, IAM, API Gateway, Logs)
 assets/                    sprites WebP que usa el juego · originales PNG en enemigos/, entorno/, HUD/, naves heroe/
 tests/                     pruebas de la simulación, el matcher, la huella de voz, los jugadores,
-                           el diagnóstico del micrófono y el bloqueo de dominio
+                           el diagnóstico del micrófono, el bloqueo de dominio, la cuenta y el ranking
+                           mundial (incluida la Lambda, extraída del propio infra/ranking.yml)
 ```
 
 ## Privacidad

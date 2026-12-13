@@ -2,6 +2,20 @@
 
 La versión actual se ve abajo del menú principal y en la consola del navegador.
 
+## 1.4.0 — 13 de diciembre de 2026 (en GitHub; sin publicar en AWS)
+
+- **Invitados y cuenta:** sin sesión, los jugadores 1, 2 y 3 son invitados y van al ranking local. Con sesión de Cognito, el **Jugador 1** usa el **nickname** de la cuenta (bloqueado mientras dure la sesión, con 🔒); los jugadores 2 y 3 siguen como invitados. El nombre local y las huellas de voz no se tocan: al cerrar sesión vuelve el nombre original.
+- **Ranking mundial** (infra/ranking.yml, por crear en AWS):
+  - solo partidas individuales del Jugador 1 con sesión, con la misma cuenta al empezar y al terminar;
+  - el servidor pone el nombre (nickname verificado de Cognito) y recalcula el score; el navegador no envía ni el nombre ni el score;
+  - cada partida pertenece al `sub` que la abrió y se registra una sola vez;
+  - si la sesión vence o AWS no responde, el resultado queda en el ranking local.
+- **Avisos:** en «Elige tu avión» y en los resultados se dice si la partida cuenta para el ranking mundial o solo para el local.
+- **«Mejores puntuaciones»** con pestañas **🌎 Mundial** (pública) y **🏠 Local**; por voz «mundial» o «local».
+- La cuenta muestra el nickname, nunca el correo.
+- Lambda: permiso de solo lectura `cognito-idp:ListUsers` limitado al grupo de usuarios del juego (para el nickname cuando el token no lo trae).
+- 17 pruebas nuevas: invitados, sesión, cierre de sesión, multijugador, cambio de cuenta, sesión vencida, fallos de conexión y la Lambda (extraída del propio YAML).
+
 ## 1.3.0 — 13 de diciembre de 2026 (publicada en AWS, despliegue 8)
 
 - **Sin ningún toque al empezar:** al terminar la carga el micrófono se enciende solo y se pasa directo al menú. Con el micrófono activo Chrome también deja encender el sonido. La primera vez el navegador pregunta si permite el micrófono. Si no se puede, la pantalla de inicio explica qué pasó y ofrece un toque como respaldo.

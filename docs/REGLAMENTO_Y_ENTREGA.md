@@ -40,7 +40,9 @@ Estado al 13 de diciembre de 2026:
 - [x] URL pública del juego funcional, verificada desde otra sesión de navegador con el micrófono (probado en otros dispositivos).
 - [x] Cuentas de jugador con Amazon Cognito (registro e inicio de sesión, también por voz), versión 1.3.0 en GitHub.
 - [x] Versión 1.3.0 publicada en Amplify (despliegue 8), con las cabeceras que permiten el dominio de Cognito.
-- [ ] Decidir si se agrega el ranking en línea en AWS (API Gateway, Lambda y DynamoDB): opción A con CloudFormation u opción B a mano.
+- [x] Ranking en línea en AWS: opción A, CloudFormation ([infra/ranking.yml](../infra/ranking.yml)) y juego preparado (versión 1.4.0, en GitHub).
+- [ ] Crear el stack del ranking en CloudFormation, poner su `ApiUrl` en el juego y en la CSP, y publicar la versión 1.4.0.
+- [ ] Antes de entregar: dejar `AllowedOrigins` del stack solo con el sitio de Amplify (Update stack).
 - [ ] Antes de entregar: quitar `http://localhost:8080/` de las direcciones permitidas del cliente de Cognito.
 - [ ] Documento de AWS con diagrama (`docs/AWS.md`) y capturas del README al día.
 - [ ] Alerta de presupuesto en AWS.

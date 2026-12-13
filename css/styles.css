@@ -213,6 +213,15 @@ a { color: var(--gold); }
 }
 .players .player-voice { grid-column: 1 / -1; font-size: 2.8cqw; opacity: 0.85; }
 .players .player-voice.is-good { color: var(--gold); opacity: 1; }
+/* Jugadores: invitado o Jugador 1 con sesión de Cognito (su nombre es el nickname y no se edita) */
+.players .player-tag { grid-column: 1 / -1; font-size: 2.6cqw; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.75; }
+.players .player-tag.is-auth { color: var(--gold); opacity: 1; }
+.players input[readonly] { border-color: var(--gold); background: rgba(255, 211, 77, 0.12); cursor: default; }
+/* Aviso de ranking: mundial (dorado) o solo local */
+.world-notice { margin: 1cqw 0; padding: 1cqw 2.5cqw; border: 1px dashed rgba(255, 255, 255, 0.35); border-radius: 1.5cqw; }
+.world-notice.is-world { border-color: var(--gold); color: var(--gold); }
+.scores-tabs { margin-bottom: 2cqw; }
+.scores-tabs .chip { white-space: nowrap; }
 .planes {
   display: grid;
   grid-template-columns: 1fr 1fr;

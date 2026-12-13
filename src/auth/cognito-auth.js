@@ -9,13 +9,15 @@
 //   Al cerrar o recargar la pestaña se olvidan y hay que volver a iniciar sesión.
 // - sessionStorage guarda únicamente el «state» y el verificador PKCE durante el viaje a Cognito
 //   (se borran al volver). Son de un solo uso y no dan acceso a nada por sí solos.
-// - El correo que se muestra se lee del token de ID. Quien de verdad comprueba los tokens es
-//   API Gateway (autorizador JWT), no el navegador.
+// - Del token de ID solo se leen el identificador único (sub) y el nickname, para mostrarlo en el
+//   juego. El correo nunca se muestra. Quien de verdad comprueba los tokens es API Gateway
+//   (autorizador JWT), y la Lambda saca el nickname de Cognito, no de lo que diga el navegador.
 
 import { AUTH } from '../config.js';
 
 const FLOW_KEY = 'vdc.authFlow';
-let session = null; // { accessToken, idToken, email, expiresAt }
+let session = null; // { accessToken, sub, nickname, expiresAt }
+const SKEW_MS = 30_000; // la sesión se da por vencida 30 s antes, para no enviar un token a punto de caducar
 
 /** ¿Están los datos de Cognito en la configuración? */
 export function isAuthConfigured() {
@@ -50,6 +52,27 @@ export function decodeJwt(token) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Arma la sesión a partir de la respuesta de /oauth2/token. Sin «sub» no hay sesión válida.
+ * @returns {{accessToken:string, sub:string, nickname:string, expiresAt:number} | null}
+ */
+export function sessionFromTokens(t, now = Date.now()) {
+  if (!t || typeof t.access_token !== 'string' || typeof t.id_token !== 'string') return null;
+  const claims = decodeJwt(t.id_token) ?? {};
+  if (typeof claims.sub !== 'string' || !claims.sub) return null;
+  return {
+    accessToken: t.access_token,
+    sub: claims.sub,
+    nickname: typeof claims.nickname === 'string' ? claims.nickname : '',
+    expiresAt: now + (Number(t.expires_in) || 3600) * 1000,
+  };
+}
+
+/** ¿La sesión sigue vigente en este momento? */
+export function isSessionValid(s, now = Date.now()) {
+  return Boolean(s && now < s.expiresAt - SKEW_MS);
 }
 
 /**
@@ -110,28 +133,22 @@ export async function handleRedirect() {
       }),
     });
     if (!res.ok) return { ok: false, returnTo: flow.returnTo, error: `token ${res.status}` };
-    const t = await res.json();
-    const claims = decodeJwt(t.id_token) ?? {};
-    session = {
-      accessToken: t.access_token,
-      idToken: t.id_token,
-      email: claims.email ?? '',
-      expiresAt: Date.now() + (Number(t.expires_in) || 3600) * 1000,
-    };
+    session = sessionFromTokens(await res.json());
+    if (!session) return { ok: false, returnTo: flow.returnTo, error: 'token sin identidad' };
     return { ok: true, returnTo: flow.returnTo };
   } catch (err) {
     return { ok: false, returnTo: flow.returnTo, error: err?.message ?? 'red' };
   }
 }
 
-/** Jugador con sesión vigente, o null. Solo datos visibles: nunca los tokens. */
+/** Jugador con sesión vigente, o null. Solo el identificador y el nickname: nunca tokens ni correo. */
 export function currentUser() {
   if (!session) return null;
-  if (Date.now() > session.expiresAt - 30_000) {
+  if (!isSessionValid(session)) {
     session = null; // vencida: hay que volver a iniciar sesión
     return null;
   }
-  return { email: session.email };
+  return { sub: session.sub, nickname: session.nickname };
 }
 
 /** Token para llamar a la API del ranking (solo lo usa el módulo de puntuaciones). */

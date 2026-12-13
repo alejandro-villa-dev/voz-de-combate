@@ -1,9 +1,10 @@
 // Orquestación: pantallas, voz, simulación, render, HUD y audio.
 
-import { PLANES, ROLL_POSES, MISSIONS, BOSS, GAME_VERSION } from './config.js';
+import { PLANES, ROLL_POSES, MISSIONS, BOSS, GAME_VERSION, RANKING } from './config.js';
 import { matchMenu } from './voice/menu-voice.js';
 import { INPUT_MODE_LABEL } from './data/score-rules.js';
-import { isAuthConfigured, signIn, signOut, handleRedirect, currentUser } from './auth/cognito-auth.js';
+import { isAuthConfigured, signIn, signOut, handleRedirect, currentUser, accessToken } from './auth/cognito-auth.js';
+import { WORLD_NOTICE, displayName, canEditName, isGuest, worldEligibility, endCheck, createWorldApi } from './data/world-ranking.js';
 import { createGame, step, command, drainEvents, computeFinalScore, STEP } from './game/simulation.js';
 import { createRenderer } from './game/renderer.js';
 import { loadAll, loadImage, heroPose, enemySprite, envSprite } from './game/assets.js';
@@ -59,7 +60,11 @@ const state = {
   voicePassed: false,
   player: 1, // lugar (1..3) del jugador que juega ahora
   inputs: new Set(), // cómo se juega la partida actual: «voz» y/o «teclado» (columna «Modo» del ranking)
+  world: null, // ranking mundial de la partida actual: { ok, reason, startSub, runId, runPromise, sent }
+  scoresView: RANKING.apiUrl ? 'world' : 'local', // pestaña de «Mejores puntuaciones»
 };
+// API del ranking mundial (vacía hasta llenar RANKING.apiUrl: entonces todo queda en local)
+const worldApi = createWorldApi({ apiUrl: RANKING.apiUrl, getToken: accessToken });
 
 // ---------- Pantallas ----------
 let screen = 'loading';
@@ -70,7 +75,8 @@ function show(name) {
   renderVoiceBar();
   if (name === 'players') renderPlayers();
   if (name === 'planes') {
-    $('[data-planes-player]').textContent = `Piloto: ${currentPlayer().name}`;
+    $('[data-planes-player]').textContent = `Piloto: ${playerName(currentPlayer())}`;
+    renderWorldNotice();
     focusPlane(PLANES.findIndex((p) => p.id === state.plane));
   }
   if (name === 'menu' || name === 'players' || name === 'planes' || name === 'settings' || name === 'scores') {
@@ -133,6 +139,23 @@ function currentPlayer() {
   return list.find((p) => p.slot === state.player);
 }
 const currentName = (slot) => loadProfiles().find((p) => p.slot === slot)?.name ?? `Jugador ${slot}`;
+/** Nombre visible: el Jugador 1 con sesión usa su nickname de Cognito (su nombre local no se toca). */
+const playerName = (p) => displayName(p, currentUser());
+
+/** ¿La partida que va a empezar cuenta para el ranking mundial? */
+const eligibility = () =>
+  worldEligibility({ apiUrl: RANKING.apiUrl, user: currentUser(), playerCount: playerCount(), slot: state.player });
+
+/** Aviso en «Elige tu avión»: si la partida solo cuenta para el ranking local, se dice antes de jugar. */
+function renderWorldNotice() {
+  const el = $('[data-world-notice]');
+  if (!el) return;
+  const e = eligibility();
+  // Sin API ni cuenta configuradas no se muestra nada (todo es local, como siempre)
+  el.hidden = e.reason === 'no-api' && !isAuthConfigured();
+  el.textContent = e.ok ? `🌎 ${WORLD_NOTICE.ok}` : `🏠 ${WORLD_NOTICE[e.reason]}`;
+  el.classList.toggle('is-world', e.ok);
+}
 
 function renderPlayers() {
   const count = playerCount();
@@ -146,14 +169,23 @@ function renderPlayers() {
   if (players.length !== loaded.length) saveProfiles(players); // los nuevos quedan guardados
   const ul = $('[data-players]');
   ul.textContent = '';
+  const user = currentUser();
   for (const p of players.filter((x) => x.slot <= count)) {
     const li = document.createElement('li');
     li.innerHTML =
+      `<span class="player-tag"></span>` +
       `<input maxlength="12" autocomplete="off" aria-label="Nombre del jugador ${p.slot}" data-player-name="${p.slot}">` +
       `<button class="btn btn--primary" data-player-play="${p.slot}">Jugar</button>` +
       `<span class="player-voice${hasVoice(p) ? ' is-good' : ''}"></span>` +
       (hasVoice(p) ? `<button class="btn btn--link" data-player-retrain="${p.slot}">Repetir prueba de voz</button>` : '');
-    li.querySelector('input').value = p.name;
+    const input = li.querySelector('input');
+    input.value = playerName(p);
+    // Jugador 1 con sesión: su nombre es el nickname de Cognito y no se edita aquí
+    input.readOnly = !canEditName(p.slot, user);
+    if (input.readOnly) input.title = 'Nombre de tu cuenta: se cambia en Cognito';
+    const tag = li.querySelector('.player-tag');
+    tag.textContent = isGuest(p.slot, user) ? `Jugador ${p.slot} · invitado` : `Jugador 1 · 🔒 sesión iniciada`;
+    tag.classList.toggle('is-auth', !isGuest(p.slot, user));
     li.querySelector('.player-voice').textContent = hasVoice(p)
       ? '✔ Voz guardada: dirá cada orden una vez'
       : 'Falta entrenar su voz (dirá cada orden 3 veces)';
@@ -166,6 +198,7 @@ function renderPlayers() {
 }
 
 function renamePlayer(slot, name) {
+  if (!canEditName(slot, currentUser())) return; // el nickname de la cuenta nunca pisa el nombre local
   const players = ensurePlayers(loadProfiles(), slot);
   const p = players.find((x) => x.slot === slot);
   const clean = cleanName(name, slot);
@@ -211,7 +244,7 @@ document.addEventListener('change', (e) => {
   if (!input) return;
   const slot = Number(input.dataset.playerName);
   renamePlayer(slot, input.value);
-  input.value = currentName(slot);
+  input.value = playerName(loadProfiles().find((p) => p.slot === slot) ?? { slot, name: currentName(slot) });
 });
 
 // ---------- Audio: se desbloquea con la primera interacción ----------
@@ -309,10 +342,37 @@ for (const input of $$('[data-volume]')) {
 }
 
 // ---------- Puntuaciones ----------
+// Dos pestañas: «Mundial» (AWS, consulta pública) y «Local» (este navegador). Top 20, desempate por menor tiempo.
+let scoresRender = 0;
 async function renderScores() {
-  const list = await scoresStore.top(20);
+  const world = Boolean(RANKING.apiUrl) && state.scoresView === 'world';
+  const tabs = $('[data-scores-tabs]');
+  tabs.hidden = !RANKING.apiUrl;
+  for (const chip of $$('[data-scores-view]', tabs)) {
+    const on = chip.dataset.scoresView === (world ? 'world' : 'local');
+    chip.classList.toggle('is-selected', on);
+    chip.setAttribute('aria-checked', String(on));
+  }
+  $('[data-scores-note]').textContent = world
+    ? 'Ranking mundial: las 20 mejores de los pilotos con cuenta. Sin correos: solo el nickname.'
+    : 'Ranking local: guardado en este navegador (invitados y partidas de 2 o 3 jugadores).';
+  const empty = $('[data-scores-empty]');
   const body = $('[data-scores]');
+  const ticket = ++scoresRender; // si se cambia de pestaña mientras carga, gana la última
+  if (world) {
+    body.textContent = '';
+    empty.hidden = false;
+    empty.textContent = 'Cargando el ranking mundial…';
+  }
+  const list = world ? await worldApi.top() : await scoresStore.top(20);
+  if (ticket !== scoresRender) return;
   body.textContent = '';
+  if (!list) {
+    empty.hidden = false;
+    empty.textContent = 'No se pudo cargar el ranking mundial. Revisa tu conexión; el ranking local sigue disponible.';
+    return;
+  }
+  empty.textContent = world ? 'Todavía no hay puntuaciones mundiales. ¡Sé el primero!' : 'Todavía no hay puntuaciones. ¡Sé el primero!';
   list.forEach((s, i) => {
     const tr = document.createElement('tr');
     if (s.date === state.lastSavedId) tr.className = 'is-new';
@@ -324,8 +384,19 @@ async function renderScores() {
     }
     body.append(tr);
   });
-  $('[data-scores-empty]').hidden = list.length > 0;
+  empty.hidden = list.length > 0;
 }
+function setScoresView(view) {
+  if (!RANKING.apiUrl || state.scoresView === view) return false;
+  state.scoresView = view;
+  playSfx('uiClick');
+  renderScores();
+  return true;
+}
+document.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-scores-view]');
+  if (chip) setScoresView(chip.dataset.scoresView);
+});
 
 const fmtTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -341,9 +412,9 @@ function renderAccount() {
     $('[data-account-status]', box).textContent =
       authNotice ||
       (user
-        ? `✔ Sesión iniciada: ${user.email || 'tu cuenta'}`
+        ? `✔ Sesión iniciada · Jugador 1: ${user.nickname || 'tu cuenta'}`
         : results
-          ? 'Regístrate o inicia sesión para que tu próxima puntuación se guarde en el ranking mundial.'
+          ? 'Regístrate o inicia sesión (Jugador 1, partida de 1 jugador) para que tu próxima puntuación vaya al ranking mundial.'
           : 'Regístrate o inicia sesión para el ranking mundial. Puedes jugar sin cuenta.');
     $('[data-action="sign-in"]', box).hidden = Boolean(user);
     $('[data-action="sign-up"]', box).hidden = Boolean(user);
@@ -364,9 +435,10 @@ const authReturn = handleRedirect().then((r) => {
   if (!r) return;
   afterGate = r.returnTo === 'scores' ? 'scores' : 'menu';
   authNotice = r.ok ? '' : 'No se pudo iniciar sesión. Inténtalo de nuevo.';
-  if (r.ok) log.info('Cuenta: sesión iniciada');
+  if (r.ok) log.info('Cuenta: sesión iniciada (el Jugador 1 usa el nickname de la cuenta)');
   else log.warn(`Cuenta: no se pudo iniciar sesión (${r.error})`);
   if (screen === 'scores' || screen === 'menu') renderAccount();
+  if (screen === 'players') renderPlayers();
 });
 
 // ---------- Voz ----------
@@ -450,7 +522,8 @@ const voiceCheck = createVoiceCheck(
     playSfx('reloadDone');
     startGame();
   },
-  { onStepOk: () => playSfx('itemPickup') }, // cada palabra aprobada suena
+  // cada palabra aprobada suena; el Jugador 1 con sesión se ve con su nickname (su perfil no cambia)
+  { onStepOk: () => playSfx('itemPickup'), nameOf: (p) => playerName(p) },
 );
 
 const CMD_LABEL = { left: '◀ IZQUIERDA', right: 'DERECHA ▶', fire: 'PIUM!', bomb: 'BOMBA!', boost: 'PUSHHH!' };
@@ -567,6 +640,7 @@ async function startGame() {
 
   state.game = createGame({ difficulty: state.difficulty, missions });
   state.inputs = new Set(); // modo de juego de esta partida (voz / teclado)
+  startWorldRun();
   if (params.has('jefe')) state.game.mt = missions[0].bossAt - 2;
   // ?items: los ítems caen en los primeros segundos (capturas y pruebas)
   if (params.has('items')) state.game.itemQueue = ['doble', 'bombas', 'doble', 'bombas'].map((kind, i) => ({ kind, at: 0.5 + i * 1.6 }));
@@ -583,6 +657,66 @@ async function startGame() {
   state.lastFrame = performance.now();
   cancelAnimationFrame(state.rafId);
   state.rafId = requestAnimationFrame(frame);
+}
+
+/**
+ * Ranking mundial: al empezar se decide si la partida cuenta y, si cuenta, se abre en el servidor
+ * (en segundo plano: si AWS no responde, la partida empieza igual y queda en local).
+ */
+function startWorldRun() {
+  const e = eligibility();
+  const w = { ...e, startSub: currentUser()?.sub ?? null, runId: null, runPromise: null, sent: false };
+  if (e.ok) {
+    w.runPromise = worldApi.startRun({ players: 1, slot: 1 }).then((id) => {
+      w.runId = id;
+      if (!id) log.warn('Ranking mundial: no se pudo abrir la partida en AWS; el resultado quedará en local');
+    });
+  }
+  state.world = w;
+}
+
+/** Al terminar: envía la puntuación al ranking mundial si la partida cumple todo. Nunca bloquea los resultados. */
+async function submitWorld(c) {
+  const w = state.world;
+  const el = $('[data-world-status]');
+  if (!w || !el) return;
+  el.hidden = !(isAuthConfigured() || RANKING.apiUrl);
+  el.classList.remove('is-world');
+  if (!w.ok) {
+    el.textContent = `🏠 ${WORLD_NOTICE[w.reason]}`;
+    return;
+  }
+  if (w.sent) return; // una partida se envía una sola vez
+  if (!(c.score > 0)) {
+    el.textContent = '🏠 Sin puntos: no se envía al ranking mundial.';
+    return;
+  }
+  w.sent = true;
+  el.textContent = '🌎 Enviando al ranking mundial…';
+  await w.runPromise;
+  const check = endCheck({ startSub: w.startSub, user: currentUser(), runId: w.runId });
+  if (check !== 'ok') {
+    el.textContent = `🏠 ${WORLD_NOTICE[check]}`;
+    return;
+  }
+  const res = await worldApi.submit({
+    runId: w.runId,
+    killPoints: Math.floor(c.killPoints),
+    itemPoints: Math.floor(c.itemPoints),
+    time: Math.floor(c.time),
+    mission: c.missionId,
+    difficulty: state.game?.difficulty ?? state.difficulty,
+    plane: state.plane,
+    mode: state.result.mode,
+  });
+  if (res.ok) {
+    el.textContent = `🌎 ✔ Guardada en el ranking mundial como ${res.entry?.name ?? 'tu nickname'}`;
+    el.classList.add('is-world');
+    log.info('Ranking mundial: puntuación guardada');
+  } else {
+    el.textContent = `🏠 ${WORLD_NOTICE[res.reason]}`;
+    log.warn(`Ranking mundial: no se guardó (${res.reason}${res.detail ? `: ${res.detail}` : ''})`);
+  }
 }
 
 function endStory() {
@@ -663,10 +797,11 @@ async function showResults(g) {
   $('[data-result-time]').textContent = `Tiempo total ${fmtTime(c.time)} · ${c.kills} enemigos`;
   const form = $('[data-save-form]');
   form.hidden = !(c.score > 0 && (await scoresStore.qualifies(c.score)));
-  if (!form.hidden && !form.elements.name.value) form.elements.name.value = currentPlayer().name;
+  if (!form.hidden && !form.elements.name.value) form.elements.name.value = playerName(currentPlayer());
   form.dataset.saved = '';
   overlay.hidden = false;
   renderAccount();
+  submitWorld(c); // en segundo plano: el resultado local ya está a la vista
   $('[data-results-hint]').textContent =
     isAuthConfigured() && !currentUser()
       ? 'Di «otra vez», «guardar», «puntuaciones», «salir», «iniciar sesión» o «registrarme»'
@@ -757,7 +892,7 @@ const SCREEN_HINT = {
   players: 'Di «jugador uno» (dos, tres), «dos jugadores» o «volver»',
   planes: 'Di «izquierda» o «derecha» para mirar los aviones, «elegir» para despegar o «volver»',
   settings: 'Di «borrar usuario uno» (dos, tres) o «volver»',
-  scores: 'Di «jugar», «iniciar sesión», «registrarme» o «volver»',
+  scores: 'Di «jugar», «mundial», «local», «iniciar sesión», «registrarme» o «volver»',
   voicecheck: 'Di «salir» para volver al menú',
 };
 const menuVoice = { last: '', lastAt: 0, pendingDelete: null, deleteTimer: 0 };
@@ -768,7 +903,7 @@ function screenHint() {
   const account = currentUser() ? '«cerrar sesión»' : '«iniciar sesión», «registrarme»';
   return screen === 'menu'
     ? `Di «jugar», «puntuaciones», «ajustes», ${account}`
-    : `Di «jugar», ${account} o «volver»`;
+    : `Di «jugar»,${RANKING.apiUrl ? ' «mundial», «local»,' : ''} ${account} o «volver»`;
 }
 
 function renderVoiceBar() {
@@ -873,6 +1008,7 @@ function runMenuIntent({ intent, n }) {
     return false;
   }
   if (screen === 'settings' || screen === 'scores') {
+    if (screen === 'scores' && (intent === 'world' || intent === 'local')) return setScoresView(intent);
     if (intent === 'back' || intent === 'quit') return show('menu'), true;
     if (intent === 'play') return show('players'), true;
     if (intent === 'scores' && screen !== 'scores') return show('scores'), true;
@@ -1108,7 +1244,8 @@ if (TEST_PARAMS.has('historia')) startGame(); // capturas: pantalla de historia
 else if (TEST_PARAMS.has('demo')) {
   const script = ['right', 'fire', 'right', 'fire', 'left', 'left', 'left', 'bomb', 'fire', 'boost', 'right'];
   let i = 0;
-  startGame().then(() => {
+  // Espera el regreso de Cognito (si lo hay) para que la demo pruebe también el ranking mundial
+  authReturn.then(() => startGame()).then(() => {
     setInterval(() => handleCommand(script[i++ % script.length]), 700);
     // ?felicidades: muestra la pantalla final con valores de ejemplo (capturas del README)
     if (TEST_PARAMS.has('felicidades')) {

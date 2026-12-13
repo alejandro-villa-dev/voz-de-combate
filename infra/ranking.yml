@@ -1,0 +1,472 @@
+# Voz de Combate · Ranking mundial en AWS (CloudFormation)
+#
+# Crea todo el ranking en línea de una sola vez (un «stack»):
+#   - DynamoDB: la tabla de puntuaciones (cobro solo por uso).
+#   - Lambda: recalcula cada puntuación con las reglas antitrampas antes de guardarla.
+#   - Rol de IAM: la Lambda solo puede escribir sus registros y usar ESA tabla.
+#   - API Gateway (HTTP API): la puerta de entrada, con sesión de Cognito para guardar,
+#     CORS solo para el sitio del juego y límite de peticiones.
+#   - CloudWatch Logs: registros de la Lambda, se borran a los 7 días.
+#
+# Cognito NO se crea aquí: ya existe y solo se usa (parámetros UserPoolId y UserPoolClientId).
+#
+# Rutas de la API:
+#   GET  /puntuaciones  → las 20 mejores (público, sin sesión).
+#   POST /partidas      → abre una partida individual del Jugador 1 (requiere sesión de Cognito).
+#   POST /puntuaciones  → guarda la puntuación de esa partida, una sola vez (requiere sesión).
+#
+# Identidad: el jugador es su «sub» de Cognito (único; los nicknames pueden repetirse). El nombre
+# del ranking es el nickname de Cognito, leído del token verificado o, si el token no lo trae (el
+# token de acceso no lo incluye), pedido a Cognito con ListUsers. El nombre que mande el navegador
+# se ignora. El correo nunca se guarda ni se muestra.
+#
+# Cómo se sube: consola de AWS → CloudFormation (región Ohio, us-east-2) → Create stack →
+# «Upload a template file» → este archivo. Para borrar todo: Delete stack.
+# No contiene claves ni secretos: los identificadores de Cognito son públicos por diseño.
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Voz de Combate - ranking mundial: tabla DynamoDB (bajo demanda), Lambda que valida cada
+  puntuacion en el servidor, API Gateway HTTP API con sesion de Cognito para guardar, CORS
+  limitado al sitio del juego y limite de peticiones. Solo region us-east-2. Delete stack borra todo.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: 'Cognito (ya creado)' }
+        Parameters: [UserPoolId, UserPoolClientId]
+      - Label: { default: 'Sitio del juego' }
+        Parameters: [AllowedOrigins]
+
+Parameters:
+  UserPoolId:
+    Type: String
+    Default: us-east-2_EftHLHXh2
+    AllowedPattern: '^us-east-2_[A-Za-z0-9]+$'
+    Description: Identificador del grupo de usuarios de Cognito (público).
+  UserPoolClientId:
+    Type: String
+    Default: 21hts77lpmfnd2b6cklb29gget
+    AllowedPattern: '^[a-z0-9]{20,40}$'
+    Description: Identificador del cliente de aplicación de Cognito (público, sin secreto).
+  AllowedOrigins:
+    Type: CommaDelimitedList
+    Default: 'https://main.d2o7sezz9dnx0z.amplifyapp.com,http://localhost:8080'
+    Description: >-
+      Sitios que pueden llamar a la API (CORS). Antes de entregar, deja solo el de Amplify
+      (Update stack con este valor sin localhost).
+
+Rules:
+  SoloOhio:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', us-east-2]
+        AssertDescription: Este stack solo se crea en us-east-2 (Ohio), la región del proyecto.
+
+Resources:
+  ScoresTable:
+    Type: AWS::DynamoDB::Table
+    # Delete (no Retain) a propósito: al terminar el hackathon, «Delete stack» debe borrar todo
+    # para que no quede nada cobrando. Los datos son puntuaciones de un juego, no son críticos.
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          Tabla única. Partidas abiertas: pk=RUN#<id>, sk=RUN (vencen solas con TTL «expira»).
+          Ranking: pk=TOP, sk=<score invertido>#<tiempo>#<id> para leer las 20 mejores con una
+          sola Query ordenada.
+        must: >-
+          Bajo demanda (PAY_PER_REQUEST) para no pagar capacidad sin uso. Solo la Lambda la escribe.
+    Properties:
+      TableName: !Sub '${AWS::StackName}-puntuaciones'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification:
+        AttributeName: expira
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: false # cifrado en reposo con la clave propia de AWS (incluido y sin costo)
+      Tags:
+        - { Key: proyecto, Value: voz-de-combate }
+
+  FunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Registros de la Lambda con retención corta para revisar errores sin acumular costo.
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ranking'
+      RetentionInDays: 7
+
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          Mínimo privilegio. Solo su grupo de registros, solo esta tabla y solo leer usuarios
+          (ListUsers) del grupo de Cognito del juego, para obtener el nickname verificado.
+        must: Nunca agregar comodines de acciones ni de recursos.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { 'aws:SourceAccount': !Ref 'AWS::AccountId' }
+      Policies:
+        - PolicyName: ranking-minimo
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FunctionLogGroup.Arn
+              - Effect: Allow
+                Action: [dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem]
+                Resource: !GetAtt ScoresTable.Arn
+              # Solo lectura del nickname de los jugadores, y solo en este grupo de usuarios
+              - Effect: Allow
+                Action: cognito-idp:ListUsers
+                Resource: !Sub 'arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${UserPoolId}'
+      Tags:
+        - { Key: proyecto, Value: voz-de-combate }
+
+  RankingFunction:
+    Type: AWS::Lambda::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          Autoridad del servidor: el score nunca se acepta tal como llega; se recalcula con las
+          mismas reglas de src/data/score-rules.js. Cada partida se abre en el servidor y su
+          puntuación se acepta una sola vez y solo si el tiempo real transcurrido cuadra. Solo
+          partidas individuales del Jugador 1 (declaradas por el juego: el servidor no puede saber
+          si alguien más estaba frente a la pantalla; la sesión prueba la cuenta, no que jugó solo).
+        must: >-
+          Las constantes de RULES deben coincidir con src/config.js y src/data/score-rules.js.
+          Concurrencia reservada baja (5) para que un abuso no genere costo.
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ranking'
+      Description: Ranking de Voz de Combate (valida y guarda puntuaciones)
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 5
+      ReservedConcurrentExecutions: 5
+      Role: !GetAtt FunctionRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref FunctionLogGroup
+        LogFormat: Text
+      Environment:
+        Variables:
+          TABLE: !Ref ScoresTable
+          USER_POOL_ID: !Ref UserPoolId
+      Tags:
+        - { Key: proyecto, Value: voz-de-combate }
+      Code:
+        ZipFile: |
+          'use strict';
+          // Ranking de Voz de Combate. Nada de lo que manda el navegador se da por bueno.
+          const crypto = require('node:crypto');
+          const { DynamoDBClient, PutItemCommand, DeleteItemCommand, QueryCommand } = require('@aws-sdk/client-dynamodb');
+          const { CognitoIdentityProviderClient, ListUsersCommand } = require('@aws-sdk/client-cognito-identity-provider');
+          const db = new DynamoDBClient({});
+          const idp = new CognitoIdentityProviderClient({});
+          const TABLE = process.env.TABLE;
+          const USER_POOL_ID = process.env.USER_POOL_ID;
+          const SUB = /^[0-9a-f-]{36}$/;
+
+          // Reglas (deben coincidir con src/config.js y src/data/score-rules.js)
+          const RULES = {
+            missions: ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'],
+            worldOf: [1, 1, 2, 2, 3, 3],
+            planes: ['avion-azul', 'halcon-gris', 'ala-nocturna', 'flecha-negra'],
+            difficulties: ['normal'],
+            modes: ['voz', 'teclado', 'voz-teclado'],
+            killPointsPerSecond: 220,
+            itemsPerMission: 13,
+            minMissionSeconds: 165,
+            maxMissionSeconds: 900,
+            bossAt: 170,
+            bossScore: 500,
+            itemPoints: 200,
+            enemyStep: 10,
+            nameMax: 12,
+          };
+          const TOP = 20;
+          const RUN_HOURS = 4; // una partida abierta vence a las 4 h
+          const CLOCK_SLACK = 10; // s de tolerancia entre el reloj del juego y el del servidor
+
+          const isInt = (v) => Number.isSafeInteger(v) && v >= 0;
+          const bad = (reason) => ({ ok: false, reason });
+
+          function validate(e) {
+            if (!e || typeof e !== 'object') return bad('formato');
+            const { killPoints: k, itemPoints: i, time: t } = e;
+            if (![k, i, t].every(isInt)) return bad('números inválidos');
+            const idx = RULES.missions.indexOf(e.mission);
+            if (idx < 0) return bad('misión desconocida');
+            const n = idx + 1;
+            const world = RULES.worldOf[idx];
+            if (!RULES.difficulties.includes(e.difficulty)) return bad('dificultad');
+            if (!RULES.planes.includes(e.plane)) return bad('avión');
+            if (e.mode != null && !RULES.modes.includes(e.mode)) return bad('modo de juego');
+            if (t < idx * RULES.minMissionSeconds) return bad('demasiado rápido');
+            if (t > n * RULES.maxMissionSeconds) return bad('demasiado largo');
+            if (k % RULES.enemyStep !== 0) return bad('puntos de enemigos');
+            const fight = Math.min(t, n * RULES.bossAt);
+            if (k > RULES.killPointsPerSecond * fight + RULES.bossScore * n) return bad('demasiados enemigos');
+            if (i % RULES.itemPoints !== 0) return bad('puntos de ítems');
+            if (i > RULES.itemPoints * RULES.itemsPerMission * n) return bad('demasiados ítems');
+            const score = Math.round(k * Math.floor(t) * world) + i;
+            if (!Number.isSafeInteger(score)) return bad('score');
+            return { ok: true, score, world };
+          }
+
+          // Nickname verificado: del token (ya comprobado por API Gateway) o, si no viene, de Cognito.
+          const nickCache = new Map(); // sub → { name, at } (5 min, para no consultar en cada guardado)
+          async function nicknameOf(claims) {
+            if (typeof claims.nickname === 'string' && claims.nickname.trim()) return cleanName(claims.nickname);
+            const sub = claims.sub;
+            const hit = nickCache.get(sub);
+            if (hit && Date.now() - hit.at < 300000) return hit.name;
+            const r = await idp.send(new ListUsersCommand({
+              UserPoolId: USER_POOL_ID,
+              Filter: `sub = "${sub}"`, // sub ya validado como UUID: no se puede inyectar nada en el filtro
+              AttributesToGet: ['nickname'],
+              Limit: 1,
+            }));
+            const attr = r.Users?.[0]?.Attributes?.find((a) => a.Name === 'nickname');
+            const name = cleanName(attr?.Value);
+            nickCache.set(sub, { name, at: Date.now() });
+            return name;
+          }
+
+          function cleanName(name) {
+            const s = String(name ?? '').normalize('NFC').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, RULES.nameMax);
+            return s || 'PILOTO';
+          }
+
+          const reply = (statusCode, body) => ({
+            statusCode,
+            headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+            body: JSON.stringify(body),
+          });
+
+          function readBody(ev) {
+            let s = ev.body || '';
+            if (ev.isBase64Encoded) s = Buffer.from(s, 'base64').toString('utf8');
+            if (s.length > 2048) return null;
+            try {
+              const o = JSON.parse(s);
+              return o && typeof o === 'object' && !Array.isArray(o) ? o : null;
+            } catch {
+              return null;
+            }
+          }
+
+          async function top() {
+            const r = await db.send(new QueryCommand({
+              TableName: TABLE,
+              KeyConditionExpression: 'pk = :p',
+              ExpressionAttributeValues: { ':p': { S: 'TOP' } },
+              ExpressionAttributeNames: { '#n': 'name', '#s': 'score', '#t': 'time', '#m': 'mode' },
+              ProjectionExpression: '#n, #s, #t, plane, mission, #m, fecha',
+              ScanIndexForward: true,
+              Limit: TOP,
+            }));
+            return (r.Items || []).map((x) => ({
+              name: x.name.S, score: Number(x.score.N), time: Number(x.time.N),
+              plane: x.plane.S, mission: x.mission.S, mode: x.mode.S, date: x.fecha.S,
+            }));
+          }
+
+          async function startRun(sub, b) {
+            // Solo partidas individuales del Jugador 1 (lo que declara el juego; ver la nota de arriba)
+            if (!b || b.players !== 1 || b.slot !== 1) return reply(400, { error: 'solo partidas individuales del Jugador 1' });
+            const runId = crypto.randomUUID();
+            const now = Date.now();
+            await db.send(new PutItemCommand({
+              TableName: TABLE,
+              Item: {
+                pk: { S: `RUN#${runId}` }, sk: { S: 'RUN' }, sub: { S: sub }, players: { N: '1' },
+                ini: { N: String(now) }, expira: { N: String(Math.floor(now / 1000) + RUN_HOURS * 3600) },
+              },
+              ConditionExpression: 'attribute_not_exists(pk)',
+            }));
+            return reply(201, { runId });
+          }
+
+          async function saveScore(claims, b) {
+            const sub = claims.sub;
+            if (!b || typeof b.runId !== 'string' || !/^[0-9a-f-]{36}$/.test(b.runId)) return reply(400, { error: 'partida' });
+            const parts = {
+              killPoints: b.killPoints, itemPoints: b.itemPoints, time: b.time,
+              mission: b.mission, difficulty: b.difficulty, plane: b.plane, mode: b.mode ?? 'voz',
+            };
+            const v = validate(parts);
+            if (!v.ok) return reply(400, { error: v.reason });
+            // El nombre lo pone el servidor (antes de consumir la partida: si Cognito falla, se puede reintentar)
+            const name = await nicknameOf(claims);
+            // La partida se consume aquí: solo existe una vez y solo la puede cerrar quien la abrió
+            let run;
+            try {
+              const r = await db.send(new DeleteItemCommand({
+                TableName: TABLE,
+                Key: { pk: { S: `RUN#${b.runId}` }, sk: { S: 'RUN' } },
+                ConditionExpression: '#u = :u',
+                ExpressionAttributeNames: { '#u': 'sub' },
+                ExpressionAttributeValues: { ':u': { S: sub } },
+                ReturnValues: 'ALL_OLD',
+              }));
+              run = r.Attributes;
+            } catch (err) {
+              if (err.name === 'ConditionalCheckFailedException') return reply(409, { error: 'partida no válida o ya usada' });
+              throw err;
+            }
+            const elapsed = (Date.now() - Number(run.ini.N)) / 1000;
+            if (elapsed > RUN_HOURS * 3600) return reply(400, { error: 'partida vencida' });
+            if (parts.time > elapsed + CLOCK_SLACK) return reply(400, { error: 'el tiempo no cuadra' });
+
+            if (run.players?.N !== '1') return reply(400, { error: 'solo partidas individuales del Jugador 1' });
+            const date = new Date().toISOString();
+            const sk = `${String(1e15 - v.score).padStart(16, '0')}#${String(parts.time).padStart(6, '0')}#${b.runId}`;
+            await db.send(new PutItemCommand({
+              TableName: TABLE,
+              Item: {
+                pk: { S: 'TOP' }, sk: { S: sk }, sub: { S: sub }, name: { S: name },
+                score: { N: String(v.score) }, time: { N: String(parts.time) }, plane: { S: parts.plane },
+                mission: { S: parts.mission }, mode: { S: parts.mode }, fecha: { S: date },
+              },
+            }));
+            return reply(201, { name, score: v.score, time: parts.time, plane: parts.plane, mission: parts.mission, mode: parts.mode, date });
+          }
+
+          exports.handler = async (ev) => {
+            try {
+              if (ev.routeKey === 'GET /puntuaciones') return reply(200, { puntuaciones: await top() });
+              const claims = ev.requestContext?.authorizer?.jwt?.claims || {};
+              if (typeof claims.sub !== 'string' || !SUB.test(claims.sub)) return reply(401, { error: 'sin sesión' });
+              if (ev.routeKey === 'POST /partidas') return await startRun(claims.sub, readBody(ev));
+              if (ev.routeKey === 'POST /puntuaciones') return await saveScore(claims, readBody(ev));
+              return reply(404, { error: 'no existe' });
+            } catch (err) {
+              console.error('ranking', err.name, err.message); // sin datos del jugador
+              return reply(500, { error: 'error interno' });
+            }
+          };
+          exports.validate = validate;
+          exports.RULES = RULES;
+
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: HTTP API (más simple y barata que REST API). CORS lo responde API Gateway.
+        must: AllowOrigins nunca debe ser '*'.
+    Properties:
+      Name: !Sub '${AWS::StackName}-api'
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: !Ref AllowedOrigins
+        AllowMethods: [GET, POST]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 3600
+      Tags:
+        proyecto: voz-de-combate
+
+  CognitoAuthorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          API Gateway revisa el token de acceso de Cognito (firma, emisor, vigencia y que sea de
+          este cliente) antes de llamar a la Lambda. Sin sesión válida responde 401 sin costo de Lambda.
+    Properties:
+      ApiId: !Ref HttpApi
+      Name: cognito
+      AuthorizerType: JWT
+      IdentitySource: ['$request.header.Authorization']
+      JwtConfiguration:
+        Issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPoolId}'
+        Audience: [!Ref UserPoolClientId]
+
+  LambdaIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt RankingFunction.Arn
+      PayloadFormatVersion: '2.0'
+
+  RouteGetScores:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /puntuaciones'
+      AuthorizationType: NONE
+      Target: !Sub 'integrations/${LambdaIntegration}'
+
+  RouteStartRun:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /partidas'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref CognitoAuthorizer
+      Target: !Sub 'integrations/${LambdaIntegration}'
+
+  RouteSaveScore:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /puntuaciones'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref CognitoAuthorizer
+      Target: !Sub 'integrations/${LambdaIntegration}'
+
+  DefaultStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Límite de peticiones para frenar abusos y que no haya cobros inesperados.
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 10
+      Tags:
+        proyecto: voz-de-combate
+
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Solo esta API, de esta cuenta, puede invocar la Lambda.
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref RankingFunction
+      Principal: apigateway.amazonaws.com
+      SourceAccount: !Ref 'AWS::AccountId'
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*'
+
+Outputs:
+  ApiUrl:
+    Description: Dirección de la API del ranking (va en el juego y en connect-src de la CSP).
+    Value: !GetAtt HttpApi.ApiEndpoint
+  TableName:
+    Description: Tabla de puntuaciones en DynamoDB.
+    Value: !Ref ScoresTable

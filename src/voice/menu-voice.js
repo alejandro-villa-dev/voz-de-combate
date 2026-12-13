@@ -27,6 +27,8 @@ const WORDS = {
   players: ['jugadores', 'usuarios', 'pilotos', 'ugadores'],
   login: ['iniciar', 'inicia', 'sesion', 'entrar', 'ingresar', 'login'],
   signup: ['registrarme', 'registrar', 'registrarse', 'registro', 'registrame'],
+  world: ['mundial', 'mundiales', 'global', 'internet', 'undial'],
+  local: ['local', 'locales'],
 };
 const NUMBERS = {
   uno: 1, un: 1, una: 1, primero: 1, primer: 1, '1': 1,

@@ -1,7 +1,7 @@
 // Configuración central del juego. Los valores son ajustables durante las pruebas.
 
 /** Versión del juego (se muestra en el menú; historial en CHANGELOG.md). */
-export const GAME_VERSION = '1.3.0';
+export const GAME_VERSION = '1.4.0';
 
 export const VIEW = {
   width: 540, // resolución lógica del marco 9:16 completo
@@ -192,4 +192,13 @@ export const AUTH = {
   clientId: '21hts77lpmfnd2b6cklb29gget',
   domain: 'https://us-east-2efthlhxh2.auth.us-east-2.amazoncognito.com', // sin «/» final
   scopes: 'openid email',
+};
+
+// Ranking mundial (API Gateway + Lambda + DynamoDB, creado con infra/ranking.yml).
+// apiUrl: el valor «ApiUrl» de la pestaña Outputs del stack de CloudFormation, sin «/» final.
+// Vacío = solo ranking local (el juego funciona igual). Es PÚBLICO por diseño: la API pide sesión
+// de Cognito para guardar y valida todo en el servidor. Al llenarlo, agrega el mismo dominio a
+// connect-src en infra/amplify/custom-headers.yml (y en Amplify → Custom headers).
+export const RANKING = {
+  apiUrl: '',
 };

@@ -145,9 +145,11 @@ export function learnSet(usable, { tries, chromeOk = 0 }) {
  * @param {HTMLElement} root contenedor con los elementos [data-check=...]
  * @param {object} voice entrada de voz (createVoiceInput)
  * @param {(info:{profile:object|null})=>void} onPassed se llama cuando todas las órdenes fueron reconocidas
- * @param {{onStepOk?:(step:object)=>void}} [hooks] aviso al aprobar cada palabra (sonido)
+ * @param {{onStepOk?:(step:object)=>void, nameOf?:(profile:object)=>string}} [hooks] aviso al aprobar cada
+ *   palabra (sonido) y nombre visible de cada jugador (el Jugador 1 con sesión: su nickname; el perfil no cambia)
  */
 export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
+  const nameOf = (p) => hooks.nameOf?.(p) ?? p.name;
   const list = root.querySelector('[data-check="list"]');
   const prompt = root.querySelector('[data-check="prompt"]');
   const heard = root.querySelector('[data-check="heard"]');
@@ -314,7 +316,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
           known = p;
           mode = 'known';
         }
-        accept([s], `✔ ¡Entendido: ${st.word}! (voz de ${p.name})`, false);
+        accept([s], `✔ ¡Entendido: ${st.word}! (voz de ${nameOf(p)})`, false);
         return;
       }
     }
@@ -379,14 +381,14 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
         const isNew = !hasVoice(target);
         applyTraining(target, { session, samples });
         profile = target;
-        if (isNew) heard.textContent = `✔ Voz de ${profile.name} guardada`;
+        if (isNew) heard.textContent = `✔ Voz de ${nameOf(profile)} guardada`;
       } else {
         const res = storeTraining(profiles, { model: session, samples });
         profiles = res.profiles;
         profile = res.profile;
-        if (res.replaced) heard.textContent = `✔ Voz guardada como ${profile.name} (reemplazó a la que no se usaba hace más tiempo)`;
-        else if (res.isNew) heard.textContent = `✔ Voz nueva guardada como ${profile.name}`;
-        else heard.textContent = `✔ Voz de ${profile.name} actualizada`;
+        if (res.replaced) heard.textContent = `✔ Voz guardada como ${nameOf(profile)} (reemplazó a la que no se usaba hace más tiempo)`;
+        else if (res.isNew) heard.textContent = `✔ Voz nueva guardada como ${nameOf(profile)}`;
+        else heard.textContent = `✔ Voz de ${nameOf(profile)} actualizada`;
       }
       saveProfiles(profiles);
       profile.model.reject = rejects;
@@ -394,7 +396,7 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
       // Se calibra con las muestras más suaves (no la mediana): si en la prueba hablaste fuerte
       // o repetiste mucho, en la partida tu voz normal igual pasa.
       voice.setVoiceModel?.(profile.model, quietPeak(samples.map((s) => s.peakDb)));
-      prompt.textContent = `¡Voz lista, ${profile.name}! Despegando…`;
+      prompt.textContent = `¡Voz lista, ${nameOf(profile)}! Despegando…`;
     }
     setTimeout(() => onPassed({ profile }), 900);
   }
@@ -435,14 +437,14 @@ export function createVoiceCheck(root, voice, onPassed, hooks = {}) {
         const victim = player ? null : profileToReplace(profiles);
         heard.textContent = player
           ? known
-            ? `Hola, ${player.name}: basta con decir cada orden una vez.`
+            ? `Hola, ${nameOf(player)}: basta con decir cada orden una vez.`
             : retrain
-              ? `${player.name}: entrenamos tu voz de nuevo. Dirás cada orden 3 veces (tu voz anterior se reemplaza al terminar).`
-              : `${player.name}: primera vez, dirás cada orden 3 veces para que aprenda tu voz.`
+              ? `${nameOf(player)}: entrenamos tu voz de nuevo. Dirás cada orden 3 veces (tu voz anterior se reemplaza al terminar).`
+              : `${nameOf(player)}: primera vez, dirás cada orden 3 veces para que aprenda tu voz.`
           : victim
-          ? `Hay ${MAX_PROFILES} voces guardadas. Si eres una persona nueva, tu voz reemplazará a ${victim.name} (la que no juega hace más tiempo).`
+          ? `Hay ${MAX_PROFILES} voces guardadas. Si eres una persona nueva, tu voz reemplazará a ${nameOf(victim)} (la que no juega hace más tiempo).`
           : profiles.some(hasVoice)
-            ? `Voces guardadas: ${profiles.filter(hasVoice).map((p) => p.name).join(', ')}. Si eres una de ellas, basta con decir cada orden una vez.`
+            ? `Voces guardadas: ${profiles.filter(hasVoice).map(nameOf).join(', ')}. Si eres una de ellas, basta con decir cada orden una vez.`
             : 'Primera vez: dirás cada orden 3 veces para que aprenda tu voz.';
         ambientTimer = setTimeout(() => {
           phase = 'steps';

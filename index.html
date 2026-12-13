@@ -103,6 +103,7 @@
     <section class="screen screen--planes" data-screen="planes" hidden>
       <h2>Elige tu avión</h2>
       <p class="small" data-planes-player></p>
+      <p class="small world-notice" data-world-notice aria-live="polite" hidden></p>
       <div class="planes" data-planes></div>
       <button class="btn" data-action="new-game">Volver</button>
     </section>
@@ -166,6 +167,10 @@
     <!-- MEJORES PUNTUACIONES -->
     <section class="screen screen--scores" data-screen="scores" hidden>
       <h2>Mejores 20</h2>
+      <div class="difficulty scores-tabs" role="radiogroup" aria-label="Ranking" data-scores-tabs hidden>
+        <button class="chip" role="radio" aria-checked="false" data-scores-view="world">🌎 Mundial</button>
+        <button class="chip" role="radio" aria-checked="false" data-scores-view="local">🏠 Local</button>
+      </div>
       <div class="scores-wrap">
         <table class="scores">
           <thead><tr><th>#</th><th>Piloto</th><th>Score</th><th>Tiempo</th><th>Misión</th><th>Modo</th></tr></thead>
@@ -173,7 +178,7 @@
         </table>
         <p class="empty" data-scores-empty hidden>Todavía no hay puntuaciones. ¡Sé el primero!</p>
       </div>
-      <p class="small">Guardadas en este navegador. El ranking en línea llegará con AWS.</p>
+      <p class="small" data-scores-note>Guardadas en este navegador.</p>
       <!-- Cuenta (Amazon Cognito): registro e inicio de sesión para el ranking mundial -->
 <div class="account" data-account hidden>
         <p class="small" data-account-status aria-live="polite"></p>
@@ -260,6 +265,7 @@
         <p class="result-score"><b data-result-score>0</b></p>
         <p class="small result-formula" data-result-formula></p>
         <p class="small" data-result-time></p>
+        <p class="small world-notice" data-world-status aria-live="polite" hidden></p>
         <form class="save-score" data-save-form hidden>
           <label>¡Entraste al top 20! Tu nombre:
             <input name="name" maxlength="12" autocomplete="nickname" pattern="[\p{L}\p{N} _\-]{1,12}" title="Hasta 12 letras, números, espacios o guiones" required>
