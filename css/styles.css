@@ -556,3 +556,53 @@ a { color: var(--gold); }
 .story__question { text-align: center; font-size: 4.4cqw !important; font-weight: 800; font-style: italic; color: var(--amber); }
 .story .btn { align-self: center; }
 .story .small { text-align: center; }
+
+/* ---------- Carga inicial: los 4 aviones cruzan el cielo de lado ---------- */
+.screen--loading { justify-content: center; }
+.loading-sky {
+  position: relative;
+  width: 100%;
+  height: 62cqw;
+  margin-bottom: 2cqw;
+  overflow: hidden;
+}
+.loading-plane {
+  position: absolute;
+  left: 0;
+  width: 17cqw;
+  height: auto;
+  transform: translateX(-25cqw) rotate(90deg);
+  animation: loading-fly 4.2s linear infinite;
+  filter: drop-shadow(0 1.5cqw 1cqw rgba(0, 0, 0, 0.45));
+}
+.loading-plane:nth-child(1) { top: 2cqw; animation-delay: 0s; }
+.loading-plane:nth-child(2) { top: 16cqw; animation-delay: -1.05s; animation-duration: 3.6s; }
+.loading-plane:nth-child(3) { top: 30cqw; animation-delay: -2.1s; animation-duration: 4.6s; }
+.loading-plane:nth-child(4) { top: 44cqw; animation-delay: -3.15s; animation-duration: 3.9s; }
+@keyframes loading-fly {
+  0% { transform: translate(-25cqw, 0) rotate(90deg); }
+  25% { transform: translate(18cqw, -2cqw) rotate(84deg); }
+  50% { transform: translate(43cqw, 0) rotate(90deg); }
+  75% { transform: translate(68cqw, 2cqw) rotate(96deg); }
+  100% { transform: translate(110cqw, 0) rotate(90deg); }
+}
+.loading-title { font-size: 7cqw; }
+.loading-text { margin: 0; font-size: 4.2cqw; }
+.loading-bar {
+  width: 80%;
+  height: 3cqw;
+  border-radius: 2cqw;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.loading-bar span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber), var(--gold));
+  transition: width 0.25s ease-out;
+}
+.loading-detail { margin: 0; font-size: 3.2cqw; min-height: 4cqw; opacity: 0.9; }
+@media (prefers-reduced-motion: reduce) {
+  .loading-plane { animation-duration: 12s; }
+}

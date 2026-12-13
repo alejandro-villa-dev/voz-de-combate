@@ -28,7 +28,7 @@ const BASE_ALIASES = {
   // «pium» y como suele escribirlo el reconocedor («PM», «pi», «pío», «Pío Pío», «yum»…)
   // «para»: así escribe Chrome un «dispara» dicho a medias. Es común en la TV, pero tras la prueba
   // de voz solo cuenta si la huella oyó tu voz cerca del micrófono.
-  fire: ['para', 'pium', 'pum', 'piu', 'pio', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu',
+  fire: ['para', 'pium', 'pum', 'ataca', 'atacar', 'ataquen', 'ataque', 'piu', 'pio', 'piun', 'pew', 'piu piu', 'biu', 'bium', 'fiu', 'fium', 'peu', 'piuh', 'pyu', 'pi u', 'tiu', 'kiu',
     'pm', 'pi', 'pim', 'pin', 'pium pium', 'pio pio', 'puim', 'pyum', 'yum', 'ium', 'iun', 'iu', 'piom', 'pion', 'pum pum', 'bim', 'fim',
     // Chrome descarta un «pium» suelto (no es una palabra): también valen palabras reales
     'fuego', 'dispara', 'disparo', 'disparen', 'dispare', 'tiro', 'tiros',

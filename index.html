@@ -30,8 +30,24 @@
   <section class="game-wrap" data-view="jugar" aria-label="Juego">
   <main id="frame" class="frame">
 
+    <!-- CARGA: antes de todo se descargan los aviones y el reconocedor de voz (una sola vez;
+         después sale de la caché), para que la prueba de voz no tenga que esperar -->
+    <section class="screen screen--loading" data-screen="loading">
+      <div class="loading-sky" aria-hidden="true">
+        <img class="loading-plane" src="assets/sprites/heroes/avion-azul/level.webp" alt="">
+        <img class="loading-plane" src="assets/sprites/heroes/halcon-gris/level.webp" alt="">
+        <img class="loading-plane" src="assets/sprites/heroes/ala-nocturna/level.webp" alt="">
+        <img class="loading-plane" src="assets/sprites/heroes/flecha-negra/level.webp" alt="">
+      </div>
+      <h2 class="loading-title">Cargando recursos</h2>
+      <p class="loading-text">Por favor espera…</p>
+      <div class="loading-bar" role="progressbar" aria-label="Progreso de la carga" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-loading-fill></span></div>
+      <p class="loading-detail" data-loading-detail aria-live="polite">Preparando el juego…</p>
+      <p class="small">La primera vez descarga el reconocimiento de voz (unos 45 MB). Las siguientes, carga al instante.</p>
+    </section>
+
     <!-- MENÚ PRINCIPAL -->
-    <section class="screen screen--menu" data-screen="menu">
+    <section class="screen screen--menu" data-screen="menu" hidden>
       <img class="menu-icon" src="assets/icons/icon-192.png" alt="" width="96" height="96">
       <h1 class="logo">VOZ DE<br><span>COMBATE</span></h1>
       <p class="tagline">El arcade que se pilotea con la voz</p>

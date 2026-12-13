@@ -12,6 +12,9 @@ const WORDS = {
   izquierda: 'left',
   pío: 'fire',
   pum: 'fire',
+  ataca: 'fire',
+  atacar: 'fire',
+  ataquen: 'fire',
   derecha: 'right',
   dispara: 'fire',
   disparar: 'fire',
@@ -28,7 +31,7 @@ export const VOSK_WORDS = new Set([...Object.keys(WORDS), 'pium']);
 
 // «pues» y «puedo» sonaban a «fuego», y «tío», «mío», «frío» o «piso» a «pío».
 const DECOYS = ['luego', 'juego', 'comer', 'momento', 'hasta', 'vamos', 'casa', 'días', 'película', 'perro', 'luz', 'verdad', 'mañana', 'hora',
-  'pues', 'puedo', 'tío', 'mío', 'pie', 'frío', 'río', 'vio', 'piso'];
+  'pues', 'puedo', 'tío', 'mío', 'pie', 'frío', 'río', 'vio', 'piso', 'acaba', 'estaca'];
 const GRAMMAR = JSON.stringify([...Object.keys(WORDS), ...DECOYS, '[unk]']);
 const ENGINE_URL = 'assets/voz/vosk.js';
 const MODEL_URL = 'assets/voz/modelo-es.tar.gz';
@@ -103,6 +106,50 @@ export function createWordTracker(onCommand, stableMs = STABLE_MS) {
       return list;
     },
   };
+}
+
+// Tamaño aproximado de cada archivo (para la barra de progreso de la carga inicial)
+const ENGINE_BYTES = 5.8e6;
+const MODEL_BYTES = 39.8e6;
+
+/** Descarga un archivo informando el avance (0..1). Lo deja en la caché del navegador. */
+async function fetchWithProgress(path, expected, onFraction) {
+  const res = await fetch(new URL(path, document.baseURI).href);
+  if (!res.ok) throw new Error(`${path} respondió ${res.status}`);
+  if (!res.body?.getReader) {
+    await res.arrayBuffer();
+    return;
+  }
+  const reader = res.body.getReader();
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.length;
+    onFraction(Math.min(1, got / expected));
+  }
+}
+
+/**
+ * Carga inicial: baja el motor y el modelo (o los toma de la caché) y deja el reconocedor listo,
+ * antes de mostrar el menú. Así la prueba de voz no tiene que esperar la descarga.
+ * @param {(fraction:number, text:string)=>void} onProgress
+ */
+export async function preloadVosk(onProgress = () => {}) {
+  const t0 = performance.now();
+  onProgress(0, 'Descargando el reconocedor de voz…');
+  await fetchWithProgress(ENGINE_URL, ENGINE_BYTES, (f) => onProgress(0.12 * f, 'Descargando el reconocedor de voz…'));
+  await fetchWithProgress(MODEL_URL, MODEL_BYTES, (f) => onProgress(0.12 + 0.73 * f, 'Descargando el modelo de voz en español…'));
+  // Preparar el modelo no informa avance: la barra avanza despacio mientras tanto
+  let p = 0.85;
+  const tick = setInterval(() => onProgress((p += (0.99 - p) * 0.08), 'Preparando el reconocimiento de voz…'), 200);
+  try {
+    await loadVoskModel();
+  } finally {
+    clearInterval(tick);
+  }
+  onProgress(1, '¡Voz lista!');
+  log.info(`Carga inicial del reconocedor de voz: ${Math.round(performance.now() - t0)} ms`);
 }
 
 export function isVoskSupported() {

@@ -192,3 +192,8 @@ test('alias personales: solo palabras parecidas a la orden («abajo» nunca)', a
     assert.ok(!plausibleAlias(cmd, w), `${w} no es ${cmd}`);
   }
 });
+
+test('«ataca», «atacar» y «pum» también disparan', () => {
+  for (const w of ['ataca', 'atacar', '¡ATACAAA!', 'ataquen', 'pum', 'pum pum']) assert.ok(new CommandStream(m).commandsIn(w).every((c) => c === 'fire') && new CommandStream(m).commandsIn(w).length, w);
+  for (const w of ['hasta', 'acaba', 'estaca', 'hasta luego']) assert.deepEqual(new CommandStream(m).commandsIn(w), [], w);
+});

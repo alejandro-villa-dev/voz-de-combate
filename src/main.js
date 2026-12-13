@@ -3,7 +3,8 @@
 import { PLANES, ROLL_POSES, MISSIONS, BOSS } from './config.js';
 import { createGame, step, command, drainEvents, computeFinalScore, STEP } from './game/simulation.js';
 import { createRenderer } from './game/renderer.js';
-import { loadAll, heroPose, enemySprite, envSprite } from './game/assets.js';
+import { loadAll, loadImage, heroPose, enemySprite, envSprite } from './game/assets.js';
+import { isVoskSupported, preloadVosk } from './voice/vosk-input.js';
 import { createHud } from './hud/hud.js';
 import { unlockAudio, getContext, getVolume, setVolume, isSfxBusy } from './audio/audio-engine.js';
 import { playSfx } from './audio/sfx.js';
@@ -742,7 +743,46 @@ if (!getConsent() && !TEST_PARAMS.has('demo')) $('[data-consent]').hidden = fals
   }
 }
 
-show('menu');
+/**
+ * Carga inicial, antes de cualquier otra cosa: los aviones y el reconocedor de voz Vosk. Así,
+ * cuando el jugador llega a la prueba de voz, todo está listo y no parece que el juego no responde.
+ */
+async function preloadResources() {
+  const fill = $('[data-loading-fill]');
+  const bar = $('.loading-bar');
+  const detail = $('[data-loading-detail]');
+  const t0 = performance.now();
+  const setProgress = (fraction, text) => {
+    const pct = Math.round(fraction * 100);
+    fill.style.width = `${pct}%`;
+    bar.setAttribute('aria-valuenow', String(pct));
+    if (text) detail.textContent = text;
+  };
+  setProgress(0.02, 'Cargando los aviones…');
+  await Promise.allSettled(PLANES.flatMap((p) => ROLL_POSES.map((pose) => loadImage(heroPose(p.id, pose)))));
+  setProgress(0.08);
+  if (isVoskSupported()) {
+    try {
+      await preloadVosk((f, text) => setProgress(0.08 + 0.92 * f, text));
+    } catch (err) {
+      log.warn(`Carga inicial: el reconocedor de voz no se pudo preparar (${err?.message ?? err})`);
+      detail.textContent = 'No se pudo cargar el reconocimiento de voz: usaremos el del navegador';
+      await new Promise((r) => setTimeout(r, 1800));
+    }
+  }
+  setProgress(1);
+  // Que la pantalla se alcance a ver (sin parpadeo cuando todo sale de la caché)
+  const rest = 1200 - (performance.now() - t0);
+  if (rest > 0) await new Promise((r) => setTimeout(r, rest));
+}
+
+// Las capturas y la demo de pruebas (solo localhost) no esperan la carga
+const skipPreload = TEST_PARAMS.has('demo') || TEST_PARAMS.has('historia');
+if (skipPreload) show('menu');
+else {
+  show('loading');
+  preloadResources().finally(() => show('menu'));
+}
 
 // Modo demo de pruebas (?demo): arranca directo y emite órdenes automáticas, sin micrófono.
 if (TEST_PARAMS.has('historia')) startGame(); // capturas: pantalla de historia
