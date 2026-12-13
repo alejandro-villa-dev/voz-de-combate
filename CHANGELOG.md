@@ -2,7 +2,7 @@
 
 La versión actual se ve abajo del menú principal y en la consola del navegador.
 
-## 1.3.0 — 13 de diciembre de 2026 (sin publicar en AWS)
+## 1.3.0 — 13 de diciembre de 2026 (publicada en AWS, despliegue 8)
 
 - **Sin ningún toque al empezar:** al terminar la carga el micrófono se enciende solo y se pasa directo al menú. Con el micrófono activo Chrome también deja encender el sonido. La primera vez el navegador pregunta si permite el micrófono. Si no se puede, la pantalla de inicio explica qué pasó y ofrece un toque como respaldo.
 - **Registro e inicio de sesión con Amazon Cognito** (para el ranking mundial):
