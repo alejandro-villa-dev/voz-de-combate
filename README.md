@@ -102,6 +102,7 @@ Sigue la campaña desde el mensaje de los Kódex hasta la pantalla final. Cada m
 
 - **Campaña de 3 mundos y 6 misiones:** 1-1 y 1-2 Tierra, 2-1 y 2-2 Mar, 3-1 y 3-2 Espacio.
 - **El reloj de misión marca tres minutos.** A los **2:50** cambia la música y entra el **jefe** del mundo, que aguanta entre 20 y 25 ataques. Al destruirlo pasas a la siguiente misión.
+- **Avisos en pantalla:** cada misión empieza con su número y el nombre del mundo. Cuando entra el jefe parpadea «¡ALERTA!», y al derrotarlo aparece «¡MISIÓN CUMPLIDA!» con la puntuación tomada y la misión siguiente. Tras el jefe de la 3-2 se lee «Campaña completada» y se abre la pantalla «¡FELICIDADES!».
 - **Enemigos:** mueren con 2–3 disparos. Naves 100 pts, barcos 70, tanques 50 y edificios 30. Lo terrestre destruido deja un cráter.
 
 **Puntuación final** = (puntos por enemigos × segundos completos de juego × número de mundo alcanzado) + puntos de ítems.
@@ -248,7 +249,7 @@ aws amplify start-deployment --app-id <app> --branch-name main --job-id <jobId>
 
 - **Nombres de jugador y del ranking:** solo letras (con acentos y ñ), números, espacio, guion y guion bajo, hasta 12 caracteres. Cualquier otro símbolo (`<`, `"`, `;`…) se elimina, también en nombres guardados que alguien edite a mano ([src/voice/voice-profiles.js](src/voice/voice-profiles.js), [src/data/scores-store.js](src/data/scores-store.js)).
 - **Sin inyección de código (XSS):** todo texto del jugador se pinta como texto (`textContent`), nunca como HTML. La CSP solo permite el código del propio juego.
-- **Sin inyección SQL:** el juego no usa bases de datos SQL. El ranking en línea usaría DynamoDB con valores separados de la consulta.
+- **Sin inyección SQL:** el juego no usa bases de datos SQL. El ranking mundial usa DynamoDB con los valores separados de la consulta.
 - **CORS y CSP.** La API admite el origen de Amplify y http://localhost:8080 para desarrollo. La directiva `connect-src` permite al juego conectarse a Cognito y a la API. Las rutas de escritura requieren un token válido.
 - **Sin secretos en el repositorio:** [tools/check-secrets.mjs](tools/check-secrets.mjs) se ejecuta antes de cada commit. Los identificadores de Cognito y la URL de la API son públicos por diseño; no se usan claves de acceso de AWS en el código.
 
@@ -294,11 +295,11 @@ El juego corre en el navegador, así que **ningún dato que llegue desde ahí se
 Requisitos: **Node.js 20.19.1 (versión probada)** y un navegador moderno (mejor **Google Chrome**). No hay dependencias que instalar.
 
 ```bash
-node tools/get-vosk.mjs     # una vez: baja Vosk y el modelo en español a assets/voz/ (no están en git).
+node tools/get-vosk.mjs     # una vez: baja Vosk y el modelo en español a assets/voz/ (no están en git)
 node tools/serve.mjs        # abre http://localhost:8080
 ```
 
-En otra terminal, ejecuta `node --experimental-default-type=module --test tests/` para correr las 121 pruebas de la versión 1.4.1.
+En otra terminal, ejecuta `node --test tests/` para correr las 121 pruebas de la versión 1.4.1.
 
 `get-vosk.mjs` comprueba la huella SHA-256 de cada descarga y adapta el motor para que funcione con la política de seguridad del juego (sin `eval`).
 
