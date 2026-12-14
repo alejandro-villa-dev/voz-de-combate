@@ -30,6 +30,8 @@ Amplify Hosting distribuye el juego. El directorio de Cognito y el ranking está
 
 ### Por qué se tomaron estas decisiones
 
+[Ver la función de cada servicio en el README](../README.md#qué-aporta-cada-servicio-al-juego)
+
 | Decisión | Beneficio para el juego | Costo o límite asumido |
 |---|---|---|
 | JavaScript y Canvas 2D con sprites generados a partir de modelos 3D | El navegador puede dibujar las maniobras sin cargar un motor 3D completo. | Los ángulos de vista dependen de los sprites preparados. |
@@ -37,7 +39,7 @@ Amplify Hosting distribuye el juego. El directorio de Cognito y el ranking está
 | Amplify Hosting con HTTPS y distribución mediante CloudFront | El navegador puede pedir acceso al micrófono desde la URL pública. Se publica un ZIP sin administrar servidores ni una distribución propia. | La publicación es manual. Un cambio en GitHub no actualiza el sitio por sí solo. |
 | Inicio de sesión administrado por Cognito | El jugador escribe su contraseña en Cognito. El juego recibe una identidad y puede mostrar un alias. | La participación mundial requiere sesión. El modo invitado sigue disponible. |
 | API Gateway y Lambda | La API comprueba la sesión antes de ejecutar las operaciones protegidas. Las reglas de puntuación también se aplican en el servidor. | La primera solicitud puede tardar más si Lambda debe iniciar un entorno de ejecución. |
-| DynamoDB bajo demanda | El acceso principal consiste en consultar una clasificación ordenada y buscar partidas por identificador. Una tabla resuelve ambos casos sin administrar una base relacional. | La clave compartida del ranking concentra las lecturas. Habría que medir su capacidad si crece el tráfico. |
+| DynamoDB bajo demanda | El acceso principal consiste en consultar una clasificación ordenada y buscar partidas por identificador. Una tabla resuelve ambas consultas. | La clave compartida del ranking concentra las lecturas. Habría que medir su capacidad si crece el tráfico. |
 | CloudFormation | El jurado puede revisar en un archivo las rutas, los permisos y el código de la función. Los cambios se pueden previsualizar antes de aplicarlos. | Amplify y Cognito se administran por separado. Recrear la pila requiere los identificadores del directorio y del cliente. |
 
 ## De una partida a una puntuación
@@ -96,13 +98,11 @@ El diagrama muestra el recorrido exitoso. Si la sesión vence, se alcanza el lí
 | Diagnóstico | CloudWatch Logs conserva los registros de la función durante siete días. |
 | Costos | El consumo depende de las transferencias, solicitudes, ejecución, almacenamiento y registros. Los créditos promocionales y las alertas de presupuesto ayudan a supervisar el gasto. |
 
-### Despliegue y evolución
+### Despliegue y ciclo de vida de los datos
 
 La pila `vdc-ranking` entrega la dirección `ApiUrl`. El juego la usa en [su configuración](../src/config.js) y la política de seguridad del sitio permite esa conexión en [las cabeceras de Amplify](../infra/amplify/custom-headers.yml). CORS admite el dominio del juego y el origen de desarrollo `http://localhost:8080`. La autorización de escritura depende del JWT.
 
 **Ciclo de vida de los datos.** La plantilla define `DeletionPolicy: Delete` para la tabla. Eliminar la pila elimina también las puntuaciones. Antes de conservar un historial permanente convendría revisar esa política y preparar copias de seguridad.
-
-Si los jugadores pudieran subir avatares o compartir repeticiones, un bucket S3 independiente permitiría gestionar esos archivos por separado. Hoy el arte del juego se publica junto con la aplicación.
 
 ## Evidencia en el repositorio
 
