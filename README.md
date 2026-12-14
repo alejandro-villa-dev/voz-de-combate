@@ -1,35 +1,24 @@
-<p align="center">
-  <img src="assets/icons/icon-192.png" alt="Icono de Voz de Combate" width="120">
-</p>
+<p align="center"><img src="assets/icons/icon-192.png" alt="Avión de Voz de Combate" width="88"></p>
 
 <h1 align="center">Voz de Combate</h1>
+<p align="center"><strong>Un arcade de vuelo que se pilota con la voz</strong><br>
+Hackathon AWS desde Cero 2026 · Código Facilito · Videojuegos · v1.4.1</p>
 
-<p align="center">
-  <b>Shooter arcade vertical que se juega con la voz.</b><br>
-  Proyecto para la <b>Hackathon AWS desde Cero</b> de <b>Código Facilito</b> · Categoría <b>Videojuegos</b> · Diciembre 2026
-</p>
+<p align="center"><a href="https://main.d2o7sezz9dnx0z.amplifyapp.com/"><strong>Jugar en el navegador</strong></a> · <a href="#arquitectura-en-aws">Ver la arquitectura</a> · <a href="docs/AWS.md">Guía técnica</a> · <a href="CHANGELOG.md">Versiones</a></p>
 
-<p align="center">
-  🎮 <b>Juega en:</b> <a href="https://main.d2o7sezz9dnx0z.amplifyapp.com">main.d2o7sezz9dnx0z.amplifyapp.com</a> (AWS Amplify Hosting) · Chrome o Edge con micrófono
-</p>
+Los Kódex han bloqueado los controles del avión. Di **«derecha»** para cambiar de carril, **«pium»** para disparar y sopla para avanzar. La campaña cruza tierra, mar y espacio en seis misiones.
 
-> Proyecto independiente de un participante de la hackathon. No es un producto oficial de Código Facilito ni de Amazon Web Services.
+| Tierra · misión 1-1 | Mar · misión 2-1 | Espacio · misión 3-1 |
+| :---: | :---: | :---: |
+| ![Avión sobre el terreno en la primera misión](docs/capturas/05-tierra.webp) | ![Vuelo sobre el mar entre nubes y barcos](docs/capturas/07-mar.webp) | ![Vuelo entre asteroides en el espacio](docs/capturas/09-espacio.webp) |
 
----
+*Capturas de desarrollo. El menú y los indicadores de la versión publicada han cambiado.*
 
-## La historia
+## Cómo se juega
 
-Una raza extraterrestre, los **Kódex**, llegó a la Tierra con un solo objetivo: **dominar toda la programación del planeta**. Sus naves bloquean las señales y nadie puede escribir una línea de código sin su permiso.
-
-**Código Facilito** envía a su mejor piloto en una misión desesperada. Los controles del avión fueron hackeados y solo responden a una cosa: **tu voz**.
-
-Cruza la **Tierra**, el **Mar** y el **Espacio**, derrota a los tres jefes de la invasión y libera el código del mundo.
-
-**¿Podrás detener la amenaza… o tu voz no será suficiente?**
-
-## El reto
-
-Jugar un arcade de acción **sin usar las manos durante la partida**. La voz no es un extra: es la mecánica principal.
+1. **Prepara el micrófono.** Abre el juego en Chrome o Edge y permite el acceso al micrófono. La primera carga incluye el modelo de reconocimiento de voz.
+2. **Elige tu avión.** Inicia una partida y sigue la prueba de voz. La barra de la pantalla muestra qué decir y qué entendió el juego.
+3. **Supera las misiones.** Esquiva obstáculos, recoge mejoras y derrota al jefe de cada misión. Empiezas con cinco vidas y puedes acumular hasta nueve.
 
 | Di… | Y el avión… |
 | --- | --- |
@@ -38,67 +27,19 @@ Jugar un arcade de acción **sin usar las manos durante la partida**. La voz no 
 | **«bomba»** | lanza una bomba recta hacia arriba; su explosión cubre cerca de 3/4 del ancho de la pantalla. Empiezas con 3 (el contador ×3 está sobre tus vidas). |
 | **«pushhh»** (un soplido) | se impulsa hacia delante unos 2 s. |
 
-No hace falta pronunciar perfecto: basta con que se entiendan **al menos 3 letras** de la orden. El juego acepta **«pim»** o **«ium»** como «pium», **«omba»** o **«BOMMMBA»** gritado como «bomba», **«ushhh»** o **«fushh»** como «pushhh», y **«recha»** o **«isquierda»** para moverse. Antes de jugar hace una **prueba de voz** que aprende tu forma de decir cada orden.
+Para pausar, di **«pausa»**. En combate, «para» puede interpretarse como una orden de disparo.
 
-### Los menús también se manejan con la voz (versión 1.2)
+<details>
+<summary><strong>Ver los tres jefes y las reglas de puntuación</strong></summary>
 
-**No hace falta tocar nada** (desde la versión 1.3): al terminar la carga el micrófono se enciende solo; la primera vez el navegador pregunta si lo permites. Con el micrófono activo, Chrome también deja encender el sonido. Desde ahí, todo se maneja con la voz. Una barra abajo de cada pantalla dice qué decir y muestra lo que entendió el juego.
-
-| Pantalla | Di… |
-| --- | --- |
-| Menú | **«jugar»** (también «ugar», «juar», «uar», «juego nuevo»), **«puntuaciones»** («mejores puntuaciones», «top»), **«ajustes»** («configuración»), **«iniciar sesión»**, **«registrarme»**, **«cerrar sesión»** |
-| Jugadores | **«jugador uno»** (dos, tres), **«dos jugadores»**, **«volver»** |
-| Aviones | **«izquierda»** / **«derecha»** para mirar, **«elegir»** para despegar |
-| Ajustes | **«borrar usuario uno»** (dos, tres) y luego **«sí»** o **«no»** |
-| Todas | **«volver»**, «atrás», «retroceder», «vuelve atrás» |
-| Partida | **«pausa»**, «pausar», «detente», «stop» o «alto» |
-| Pausa | **«continuar»**, **«repetir prueba de voz»**, **«salir»** |
-| Resultados | **«otra vez»**, **«guardar»**, **«puntuaciones»**, **«salir»** |
-| Aviso de privacidad | **«aceptar»** o **«rechazar»** |
-
-En combate, **«para»** y **«parar»** disparan y no pausan: el reconocedor suele escribir «para» cuando alguien dice «dispara», y una pausa en plena ráfaga sería peor que un disparo de más.
-
-### Hasta 3 jugadores, cada uno con su voz
-
-- Al pulsar **Juego nuevo** el juego pregunta **¿Cuántos jugadores?** (1, 2 o 3). Cada jugador tiene su **nombre** editable y su **huella de voz**.
-- **La primera vez**, la prueba de voz pide decir cada orden **3 veces** (izquierda, derecha, pium, disparar, fuego y bomba, y un soplido) y aprende cómo suena **esa** persona. Cada palabra aprobada se confirma con un aviso grande en verde y un sonido.
-- **Las siguientes veces** basta con decir cada orden **una vez**: el juego reconoce al jugador y carga su voz.
-- Los jugadores y sus voces **se guardan en el navegador** y siguen ahí al cerrarlo. No se usan cookies, que viajarían al servidor en cada petición. Solo se guardan números que describen el sonido, **nunca el audio**.
-- Cada jugador puede **repetir la prueba de voz** cuando quiera, desde la lista de jugadores, desde la pausa o desde la propia prueba.
-- En **Ajustes** se elige la **sensibilidad del micrófono** (50–200 %), el **filtro de ruido** (TV, voces lejanas) y se pueden **borrar las voces guardadas**.
-
-### Invitados, cuenta y ranking mundial (versión 1.4)
-
-- **Sin sesión**, los jugadores 1, 2 y 3 son **invitados**: juegan igual y sus puntuaciones van al **ranking local** (este navegador).
-- **Con sesión de Cognito**, el **Jugador 1** toma el **nickname** de la cuenta (no se edita en el juego mientras dure la sesión) y se marca con 🔒. Los jugadores 2 y 3 siguen como invitados con su nombre. Las huellas de voz no se tocan.
-- **Al cerrar sesión** vuelve a verse el nombre local original del Jugador 1: el nickname solo se muestra encima, nunca lo reemplaza.
-- **Ranking mundial:** solo entran las partidas **individuales** (1 jugador configurado) del **Jugador 1 con sesión**, con la misma cuenta al empezar y al terminar, y con la puntuación validada por el servidor. Las partidas de 2 o 3 jugadores van solo al ranking local.
-- El juego **avisa antes de despegar** (en «Elige tu avión») y en los resultados si la partida solo cuenta para el ranking local.
-- Si la sesión vence o AWS no responde, la partida termina igual y el resultado se conserva en el ranking local.
-- **«Mejores puntuaciones»** tiene dos pestañas: **🌎 Mundial** (consulta pública) y **🏠 Local**. Por voz: «mundial» o «local». Top 20, con desempate por menor tiempo, y el modo de juego (Voz, Teclado o Voz/Teclado). En el ranking nunca aparece el correo: solo el nickname.
-
-## Capturas
-
-| Menú | Elige tu avión | Prueba de voz |
+| Tierra | Mar | Espacio |
 | :---: | :---: | :---: |
-| ![Menú principal](docs/capturas/01-menu.webp) | ![Selección de avión](docs/capturas/02-aviones.webp) | ![Prueba de voz](docs/capturas/03-prueba-voz.webp) |
+| ![Jefe terrestre](docs/capturas/06-jefe-tierra.webp) | ![Jefe naval](docs/capturas/08-jefe-mar.webp) | ![Jefe espacial](docs/capturas/10-jefe-espacio.webp) |
 
-| Historia | Mundo 1: Tierra | Jefe de Tierra |
-| :---: | :---: | :---: |
-| ![Historia](docs/capturas/04-historia.webp) | ![Misión 1-1 en Tierra](docs/capturas/05-tierra.webp) | ![Jefe de Tierra](docs/capturas/06-jefe-tierra.webp) |
-
-| Mundo 2: Mar | Jefe del Mar | Mundo 3: Espacio |
-| :---: | :---: | :---: |
-| ![Misión 2-1 en el Mar](docs/capturas/07-mar.webp) | ![Jefe del Mar](docs/capturas/08-jefe-mar.webp) | ![Misión 3-1 en el Espacio](docs/capturas/09-espacio.webp) |
-
-| Jefe del Espacio | ¡Felicidades! |
-| :---: | :---: |
-| ![Jefe del Espacio](docs/capturas/10-jefe-espacio.webp) | ![Pantalla final](docs/capturas/11-felicidades.webp) |
-
-## Cómo se juega
+*Capturas de desarrollo.*
 
 - **Campaña de 3 mundos y 6 misiones:** 1-1 y 1-2 Tierra, 2-1 y 2-2 Mar, 3-1 y 3-2 Espacio.
-- **Cada misión dura 3 minutos.** A los **2:50** cambia la música y entra el **jefe** del mundo, que aguanta entre 20 y 25 ataques. Al destruirlo pasas a la siguiente misión.
+- **El reloj de misión marca tres minutos.** A los **2:50** cambia la música y entra el **jefe** del mundo, que aguanta entre 20 y 25 ataques. Al destruirlo pasas a la siguiente misión.
 - **5 vidas.** Cada vida aguanta 3 disparos; el avión se va poniendo rojo con cada impacto.
 - **Enemigos:** mueren con 2–3 disparos. Naves 100 pts, barcos 70, tanques 50 y edificios 30. Lo terrestre destruido deja un cráter.
 - **Ítems** (por misión caen 5 recargas de bombas, 4 dobles disparos y 2 vidas extra; cada uno suma **200 pts**):
@@ -110,9 +51,19 @@ En combate, **«para»** y **«parar»** disparan y no pausan: el reconocedor su
 - **4 aviones** a elegir: Avión Azul, Halcón Gris, Ala Nocturna y Flecha Negra.
 - Una sola dificultad (la versión 1.2 quitó «Difícil»), micrófono al **130 %** por defecto y volúmenes de **Música** y **Sonido** por separado.
 - El ranking muestra el **modo de juego** de cada partida: **Voz**, **Teclado** o **Voz/Teclado**.
-- Versión actual: **1.3.0** (se ve abajo del menú). Historial en [CHANGELOG.md](CHANGELOG.md).
 
-## Cómo funciona
+</details>
+
+## Del micrófono al avión
+
+El juego combina el reconocimiento del navegador con Vosk, una huella de voz aprendida para cada perfil y un detector de soplidos. Si dos reconocedores oyen la misma palabra, el juego combina sus respuestas para evitar que un solo «pium» consuma dos cargas. El navegador ejecuta la simulación y dibuja la partida en Canvas 2D.
+
+<details>
+<summary><strong>Ver la prueba de voz y el recorrido de una orden</strong></summary>
+
+<p align="center"><img width="230" src="docs/capturas/03-prueba-voz.webp" alt="Prueba de desarrollo con cinco órdenes de voz"></p>
+
+La prueba pide repetir las órdenes de movimiento, disparo, bomba e impulso. La captura corresponde al desarrollo del juego.
 
 ```mermaid
 flowchart LR
@@ -138,28 +89,80 @@ flowchart LR
 - **Huella de voz:** un reconocedor propio que corre en el dispositivo, sin internet. Convierte el micrófono en un espectro de 20 bandas cada 10 ms (AudioWorklet), corta cada palabra por energía y la compara con las muestras del jugador mediante *Dynamic Time Warping*. Decide mientras todavía hablas (~0,2 s) y descarta lo que suena lejos o se parece al ruido de fondo medido al empezar la prueba, como la TV. Si otro reconocedor está funcionando, espera a que termines la palabra (se equivoca menos). Un árbitro junta lo que oyen Vosk, la huella y el reconocedor del navegador para que una misma palabra no cuente dos veces.
 - **Diagnóstico del micrófono:** la prueba de voz muestra dos barras («Tu voz» y «Ruido») y mensajes guiados: sin permiso, sin micrófono, micrófono ocupado o desconectado, demasiado ruido, voz muy baja o saturada.
 - **Juego:** HTML, CSS y JavaScript puro con módulos ES, sin frameworks. Canvas 2D con simulación de paso fijo, separada del render, la voz, el audio y los datos.
-- **Liviano para AWS:** los aviones y el jefe espacial son **modelos 3D renderizados a sprites 2D** con Blender, y todo el arte se sirve en WebP. Todo el material gráfico pesa **≈1 MB**. El reconocedor de voz (~45 MB) se descarga una sola vez por navegador, en la pantalla de carga inicial (antes de la prueba de voz, para que nada espere); así el sitio cabe en la capa gratuita de Amplify Hosting. La música y los efectos se **sintetizan en tiempo real**, así que no se descarga ningún archivo de audio. Un Service Worker guarda el juego en caché.
+- **Liviano para AWS:** los aviones y el jefe espacial son **modelos 3D renderizados a sprites 2D** con Blender, y todo el arte se sirve en WebP. Todo el material gráfico pesa **≈1 MB**. El reconocedor de voz (~45 MB) se descarga una sola vez por navegador, en la pantalla de carga inicial (antes de la prueba de voz, para que nada espere). La música y los efectos se **sintetizan en tiempo real**, así que no se descarga ningún archivo de audio. Un Service Worker guarda el juego en caché.
 
-### Uso de AWS
+</details>
 
-| Servicio | Para qué | Estado |
+## Arquitectura en AWS
+
+**¿Qué ocurre al decir «pium»?** El navegador responde durante la partida sin enviar cada orden al servidor del ranking. AWS interviene para entregar el juego, iniciar sesión y gestionar los resultados compartidos.
+
+![Arquitectura de Voz de Combate. Amplify distribuye el juego, Cognito identifica al jugador y API Gateway conecta el navegador con Lambda y DynamoDB.](docs/arquitectura/arquitectura-aws.png)
+
+[Decisiones de arquitectura y recorrido de una partida](docs/AWS.md) · [Plantilla de la pila vdc-ranking](infra/ranking.yml) · [Iconos oficiales de AWS](https://aws.amazon.com/architecture/icons/)
+
+| Decisión | Motivo |
+| --- | --- |
+| Amplify Hosting y CloudFront | Entregar el juego mediante HTTPS y distribuir sus recursos sin administrar un servidor web. |
+| Cognito | Delegar el registro y la contraseña. En la clasificación aparece el alias del piloto. |
+| API Gateway y Lambda | Permitir la lectura pública, exigir sesión para competir y recalcular el resultado en el servidor. |
+| DynamoDB | Consultar el top 20 y asociar cada partida a una cuenta mediante su identificador. |
+| CloudFormation, IAM y CloudWatch | Definir la infraestructura del ranking en un archivo, limitar permisos y conservar registros de ejecución durante siete días. |
+
+## De la partida al ranking
+
+| 1 · Elegir perfil | 2 · Jugar | 3 · Consultar resultados |
 | --- | --- | --- |
-Todo en la región **us-east-2 (Ohio)**, la asignada al proyecto. La red de entrega de Amplify sirve el juego rápido en todo el mundo.
+| Hasta tres perfiles locales pueden entrenar su voz. El Jugador 1 puede iniciar sesión en Cognito. | El modo individual autenticado abre una partida en el servidor. Los invitados y las partidas con varios perfiles compiten en local. | Di «mundial» o «local» en Mejores puntuaciones. Gana el puntaje más alto. En caso de empate se prioriza el menor tiempo. |
 
-| Servicio | Para qué | Estado |
-| --- | --- | --- |
-| **AWS Amplify Hosting** | Publicar el juego por HTTPS (necesario para el micrófono), con red de entrega mundial, página 404, cabeceras de seguridad e historial de versiones | ✅ Activo |
-| **Amazon Cognito** | Registro e inicio de sesión de los jugadores con la página de Cognito (el juego nunca toca contraseñas) | ✅ Activo (versión 1.3.0) |
-| **Amazon API Gateway (HTTP API)** | Puerta de entrada del ranking: revisa la sesión, CORS solo para el dominio del juego y límite de peticiones | ✅ Creado (stack `vdc-ranking`) |
-| **AWS Lambda** | Recalcula cada puntuación con las reglas antitrampas y pone el nickname verificado, donde el jugador no tiene acceso | ✅ Creado (stack `vdc-ranking`) |
-| **Amazon DynamoDB** | Guardar las puntuaciones (NoSQL, cobro por uso) | ✅ Creado (stack `vdc-ranking`) |
+**Para probar el ranking mundial**, inicia sesión antes de despegar, selecciona un solo jugador y termina con la misma cuenta. El servidor comprueba el tiempo y los datos de la partida. El resultado se muestra en el top 20 si alcanza una de esas posiciones.
 
-**Por qué Amplify Hosting y no otra opción:**
-- **S3 + CloudFront a mano:** hace lo mismo, pero son 3 o 4 piezas que conectar a mano, con más riesgo de dejar algo público. Amplify usa S3 y CloudFront por dentro y los administra, así que **no se crearon buckets**.
-- **EC2 o Lightsail:** un servidor encendido las 24 horas, que hay que mantener y que cobra aunque nadie juegue; innecesario para archivos estáticos.
-- **Servicios sin servidor para el ranking** (Cognito, API Gateway, Lambda, DynamoDB): sin uso no hay cobro y caben en la capa gratuita. Se crearían con un archivo de CloudFormation dentro del repositorio, que se borra con un solo paso al terminar.
+Cada cuenta puede abrir hasta 40 partidas mundiales por hora. Si alcanza ese límite, vence la sesión o falla la conexión, se puede seguir jugando en local.
 
-El ranking mundial se crea con un solo archivo de CloudFormation, [infra/ranking.yml](infra/ranking.yml): tabla, Lambda, permisos mínimos, API y registros de 7 días. Está creado como el stack `vdc-ranking` y su dirección está en `RANKING.apiUrl` ([src/config.js](src/config.js)) y en `connect-src` de la CSP. Si esa dirección se deja vacía, el juego usa solo el ranking local ([src/data/scores-store.js](src/data/scores-store.js)) y funciona igual.
+<details>
+<summary><strong>Perfiles, invitados y comandos de los menús</strong></summary>
+
+### Los menús también se manejan con la voz (versión 1.2)
+
+Tras activar el micrófono, todo se maneja con la voz. Una barra abajo de cada pantalla dice qué decir y muestra lo que entendió el juego.
+
+| Pantalla | Di… |
+| --- | --- |
+| Menú | **«jugar»** (también «ugar», «juar», «uar», «juego nuevo»), **«puntuaciones»** («mejores puntuaciones», «top»), **«ajustes»** («configuración»), **«iniciar sesión»**, **«registrarme»**, **«cerrar sesión»** |
+| Jugadores | **«jugador uno»** (dos, tres), **«dos jugadores»**, **«volver»** |
+| Aviones | **«izquierda»** / **«derecha»** para mirar, **«elegir»** para despegar |
+| Ajustes | **«borrar usuario uno»** (dos, tres) y luego **«sí»** o **«no»** |
+| Todas | **«volver»**, «atrás», «retroceder», «vuelve atrás» |
+| Partida | **«pausa»**, «pausar», «detente», «stop» o «alto» |
+| Pausa | **«continuar»**, **«repetir prueba de voz»**, **«salir»** |
+| Resultados | **«otra vez»**, **«guardar»**, **«puntuaciones»**, **«salir»** |
+| Aviso de privacidad | **«aceptar»** o **«rechazar»** |
+
+En combate, **«para»** y **«parar»** disparan y no pausan: el reconocedor suele escribir «para» cuando alguien dice «dispara», y una pausa en plena ráfaga sería peor que un disparo de más.
+
+### Hasta 3 jugadores, cada uno con su voz
+
+- Al pulsar **Juego nuevo** el juego pregunta **¿Cuántos jugadores?** (1, 2 o 3). Cada jugador tiene su **nombre** editable y su **huella de voz**.
+- **La primera vez**, la prueba de voz pide decir cada orden **3 veces** (izquierda, derecha, pium, disparar, fuego y bomba, y un soplido) y aprende cómo suena **esa** persona. Cada palabra aprobada se confirma con un aviso grande en verde y un sonido.
+- **Las siguientes veces** basta con decir cada orden **una vez**: el juego reconoce al jugador y carga su voz.
+- Con almacenamiento local habilitado, el navegador conserva los perfiles y las características acústicas aprendidas. Las grabaciones de entrenamiento no forman parte del ranking.
+- Cada jugador puede **repetir la prueba de voz** cuando quiera, desde la lista de jugadores, desde la pausa o desde la propia prueba.
+- En **Ajustes** se elige la **sensibilidad del micrófono** (50–200 %), el **filtro de ruido** (TV, voces lejanas) y se pueden **borrar las voces guardadas**.
+
+### Invitados, cuenta y ranking mundial (versión 1.4)
+
+- **Sin sesión**, los jugadores 1, 2 y 3 son **invitados**: juegan igual y sus puntuaciones van al **ranking local** (este navegador).
+- **Con sesión de Cognito**, el **Jugador 1** toma el **nickname** de la cuenta (no se edita en el juego mientras dure la sesión) y se marca con 🔒. Los jugadores 2 y 3 siguen como invitados con su nombre. Las huellas de voz no se tocan.
+- **Al cerrar sesión** vuelve a verse el nombre local original del Jugador 1: el nickname solo se muestra encima, nunca lo reemplaza.
+- **Ranking mundial:** solo entran las partidas **individuales** (1 jugador configurado) del **Jugador 1 con sesión**, con la misma cuenta al empezar y al terminar, y con la puntuación validada por el servidor. Las partidas de 2 o 3 jugadores van solo al ranking local.
+- El juego **avisa antes de despegar** (en «Elige tu avión») y en los resultados si la partida solo cuenta para el ranking local.
+- Si la sesión vence o AWS no responde, la partida termina igual y el resultado se conserva en el ranking local.
+- **«Mejores puntuaciones»** tiene dos pestañas: **🌎 Mundial** (consulta pública) y **🏠 Local**. Por voz: «mundial» o «local». Top 20, con desempate por menor tiempo, y el modo de juego (Voz, Teclado o Voz/Teclado). En el ranking nunca aparece el correo: solo el nickname.
+
+</details>
+
+<details>
+<summary><strong>Despliegue, autenticación y validación del ranking</strong></summary>
 
 ### Despliegue en AWS Amplify Hosting
 
@@ -187,7 +190,7 @@ aws amplify start-deployment --app-id <app> --branch-name main --job-id <jobId>
 - **Nombres de jugador y del ranking:** solo letras (con acentos y ñ), números, espacio, guion y guion bajo, hasta 12 caracteres. Cualquier otro símbolo (`<`, `"`, `;`…) se elimina, también en nombres guardados que alguien edite a mano ([src/voice/voice-profiles.js](src/voice/voice-profiles.js), [src/data/scores-store.js](src/data/scores-store.js)).
 - **Sin inyección de código (XSS):** todo texto del jugador se pinta como texto (`textContent`), nunca como HTML. La CSP solo permite el código del propio juego.
 - **Sin inyección SQL:** el juego no usa bases de datos SQL. El ranking en línea usaría DynamoDB con valores separados de la consulta.
-- **CORS:** el juego solo se conecta a su propio dominio y al dominio de inicio de sesión de Cognito (`connect-src`). La API del ranking aceptaría solo `https://main.d2o7sezz9dnx0z.amplifyapp.com`, nunca `*`.
+- **CORS y CSP.** La API admite el origen de Amplify y http://localhost:8080 para desarrollo. La directiva `connect-src` permite al juego conectarse a Cognito y a la API. Las rutas de escritura requieren un token válido.
 - **Sin secretos en el repositorio:** [tools/check-secrets.mjs](tools/check-secrets.mjs) se ejecuta antes de cada commit. Los identificadores de Cognito y la URL de la API son públicos por diseño; no se usan claves de acceso de AWS en el código.
 
 ### Cuentas con Amazon Cognito
@@ -225,15 +228,18 @@ El juego corre en el navegador, así que **ningún dato que llegue desde ahí se
 
 **El juego solo se ejecuta en localhost y en su alojamiento oficial en AWS.** Este repositorio es público para revisar el código, pero GitHub Pages está desactivado y el juego no arranca en otros dominios ([src/host-guard.js](src/host-guard.js)).
 
+</details>
+
 ## Ejecutar en local
 
-Requisitos: **Node.js 18+** y un navegador moderno (mejor **Google Chrome**). No hay dependencias que instalar.
+Requisitos: **Node.js 20.19.1 (versión probada)** y un navegador moderno (mejor **Google Chrome**). No hay dependencias que instalar.
 
 ```bash
 node tools/get-vosk.mjs     # una vez: baja Vosk y el modelo en español a assets/voz/ (no están en git)
 node tools/serve.mjs        # abre http://localhost:8080
-node --test tests/          # 95 pruebas automáticas (incluye más de 300 formas de decir cada orden)
 ```
+
+En otra terminal, ejecuta `node --experimental-default-type=module --test tests/` para comprobar las reglas y los componentes del juego. La versión 1.4.1 incluye 121 pruebas.
 
 `get-vosk.mjs` comprueba la huella SHA-256 de cada descarga y adapta el motor para que funcione con la política de seguridad del juego (sin `eval`).
 
@@ -267,12 +273,16 @@ tests/                     pruebas de la simulación, el matcher, la huella de v
 
 ## Privacidad
 
+El ranking mundial muestra el alias, los puntos, el tiempo, el avión, la misión, el modo y la fecha. Cognito gestiona la cuenta. El identificador interno permite vincular el resultado con el jugador sin publicar su correo.
+
 - El micrófono se usa **solo durante la partida** y la voz **no se graba ni se guarda**. Vosk y la huella de voz funcionan siempre en tu dispositivo; el reconocimiento de Chrome, que se usa como apoyo, puede procesarse en servidores de Google.
-- La **huella de voz** de cada jugador son números que describen cómo suenan sus órdenes. No permiten reconstruir la voz, nunca salen del navegador y se borran desde Ajustes.
-- **Sin cookies**, sin publicidad y sin analítica. Un aviso permite **Aceptar** o **Rechazar** guardar puntuaciones, volúmenes y voz aprendida en el navegador; si rechazas, el juego funciona igual y no queda nada guardado. Detalles en [legal/](legal/).
+- La **huella de voz** de cada jugador son números que describen cómo suenan sus órdenes. Se conservan en el dispositivo y se pueden borrar desde Ajustes.
+- El aviso de almacenamiento permite elegir si el navegador conserva puntuaciones, volúmenes y perfiles de voz entre sesiones. Los resultados enviados al ranking mundial se almacenan por separado en AWS.
 - **El repositorio no contiene credenciales, claves ni tokens** de AWS ni de ningún servicio.
 
 ## Recursos y autoría
+
+Proyecto independiente de un participante del hackathon. Código Facilito y AWS son los organizadores del evento.
 
 - Código, diseño del juego, música y efectos sintetizados: creados durante la hackathon (11–14 de diciembre de 2026).
 - Reconocimiento de voz en el navegador: [Vosk](https://alphacephei.com/vosk/) y su modelo pequeño en español (Alpha Cephei, Apache 2.0) con [vosk-browser](https://github.com/ccoreilly/vosk-browser) (Apache 2.0). Se descargan con `tools/get-vosk.mjs`; no se copian en este repositorio.
