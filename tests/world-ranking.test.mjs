@@ -53,7 +53,7 @@ test('ranking mundial: solo partida individual del Jugador 1 con sesión y API c
   assert.equal(worldEligibility({ apiUrl: API, user: ana, playerCount: 3, slot: 1 }).reason, 'multi');
   // Otro lugar distinto del 1 → local
   assert.equal(worldEligibility({ apiUrl: API, user: ana, playerCount: 1, slot: 2 }).reason, 'not-p1');
-  for (const r of ['no-api', 'no-session', 'multi', 'not-p1', 'expired', 'changed', 'offline', 'rejected']) {
+  for (const r of ['no-api', 'no-session', 'multi', 'not-p1', 'expired', 'changed', 'offline', 'rejected', 'limit']) {
     assert.ok(WORLD_NOTICE[r], `hay aviso para «${r}»`);
   }
 });
@@ -102,7 +102,7 @@ test('API: abre la partida con sesión y envía solo las partes (nunca el score 
   const f = fakeFetch((url) =>
     url.endsWith('/partidas') ? { status: 201, body: { runId } } : { status: 201, body: { name: 'AnaPiloto', score: 2940800 } });
   const api = createWorldApi({ apiUrl: API, getToken: () => 'tok', fetchImpl: f });
-  assert.equal(await api.startRun({ players: 1, slot: 1 }), runId);
+  assert.deepEqual(await api.startRun({ players: 1, slot: 1 }), { runId, reason: null });
   const res = await api.submit({ runId, ...parts, name: 'Hacker', score: 999999999 });
   assert.equal(res.ok, true);
   const sent = f.calls[1];
@@ -115,7 +115,7 @@ test('API: abre la partida con sesión y envía solo las partes (nunca el score 
 test('API: sin conexión, sesión vencida o rechazo → nunca lanza error y el resultado queda en local', async () => {
   const runId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
   const offline = createWorldApi({ apiUrl: API, getToken: () => 'tok', fetchImpl: fakeFetch(() => new TypeError('Failed to fetch')) });
-  assert.equal(await offline.startRun({ players: 1, slot: 1 }), null);
+  assert.deepEqual(await offline.startRun({ players: 1, slot: 1 }), { runId: null, reason: 'offline' });
   assert.deepEqual(await offline.submit({ runId, ...parts }), { ok: false, reason: 'offline' });
   assert.equal(await offline.top(), null);
 
@@ -133,7 +133,7 @@ test('API: sin conexión, sesión vencida o rechazo → nunca lanza error y el r
 
   // Un runId raro del servidor no se usa
   const weird = createWorldApi({ apiUrl: API, getToken: () => 'tok', fetchImpl: fakeFetch(() => ({ status: 201, body: { runId: '<script>' } })) });
-  assert.equal(await weird.startRun({ players: 1, slot: 1 }), null);
+  assert.equal((await weird.startRun({ players: 1, slot: 1 })).runId, null);
 
   // Sin API configurada no se llama a nada
   const f = fakeFetch(() => ({ status: 200, body: {} }));
@@ -147,4 +147,13 @@ test('API: el ranking mundial se consulta sin sesión', async () => {
   const api = createWorldApi({ apiUrl: API, getToken: () => null, fetchImpl: f });
   assert.deepEqual(await api.top(), [{ name: 'AnaPiloto', score: 10 }]);
   assert.ok(!f.calls[0].init.headers.Authorization, 'consultar no envía token');
+});
+
+test('API: límite por cuenta (429 de la Lambda) se distingue del límite general de la API', async () => {
+  const byUser = createWorldApi({ apiUrl: API, getToken: () => 'tok', fetchImpl: fakeFetch(() => ({ status: 429, body: { error: 'demasiadas partidas: espera un rato' } })) });
+  assert.deepEqual(await byUser.startRun({ players: 1, slot: 1 }), { runId: null, reason: 'limit' });
+  const general = createWorldApi({ apiUrl: API, getToken: () => 'tok', fetchImpl: fakeFetch(() => ({ status: 429, body: { message: 'Too Many Requests' } })) });
+  assert.deepEqual(await general.startRun({ players: 1, slot: 1 }), { runId: null, reason: 'offline' });
+  const expired = createWorldApi({ apiUrl: API, getToken: () => 'tok', fetchImpl: fakeFetch(() => ({ status: 401, body: {} })) });
+  assert.equal((await expired.startRun({ players: 1, slot: 1 })).reason, 'expired');
 });

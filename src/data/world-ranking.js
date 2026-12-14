@@ -23,6 +23,7 @@ export const WORLD_NOTICE = {
   changed: 'La sesión cambió durante la partida: el resultado queda en el ranking local.',
   offline: 'No se pudo conectar con AWS: el resultado queda en el ranking local.',
   rejected: 'El servidor no aceptó la puntuación: queda solo en el ranking local.',
+  limit: 'Llegaste al límite de partidas por hora del ranking mundial: esta cuenta solo en local. Espera un rato.',
 };
 
 /** Nombre que se ve de un jugador: el Jugador 1 con sesión usa su nickname de Cognito. */
@@ -111,11 +112,21 @@ export function createWorldApi({ apiUrl, getToken, fetchImpl = (...a) => fetch(.
       if (!r || r.status !== 200 || !Array.isArray(r.data?.puntuaciones)) return null;
       return r.data.puntuaciones;
     },
-    /** Abre la partida en el servidor. Devuelve el runId o null. */
+    /**
+     * Abre la partida en el servidor.
+     * @returns {Promise<{runId:string, reason:null} | {runId:null, reason:'offline'|'expired'|'limit'|'rejected'}>}
+     */
     async startRun({ players, slot }) {
       const r = await call('/partidas', { method: 'POST', auth: true, body: { players, slot } });
-      const id = r?.status === 201 ? r.data?.runId : null;
-      return typeof id === 'string' && UUID.test(id) ? id : null;
+      if (!r) return { runId: null, reason: 'offline' };
+      if (r.status === 201) {
+        const id = r.data?.runId;
+        return typeof id === 'string' && UUID.test(id) ? { runId: id, reason: null } : { runId: null, reason: 'rejected' };
+      }
+      if (r.status === 401) return { runId: null, reason: 'expired' };
+      if (r.status === 429 && r.data?.error) return { runId: null, reason: 'limit' }; // límite por cuenta (Lambda)
+      if (r.status >= 500 || r.status === 429) return { runId: null, reason: 'offline' }; // límite general de la API
+      return { runId: null, reason: 'rejected' };
     },
     /**
      * Envía las partes de la puntuación (nunca el score ni el nombre: los pone el servidor).

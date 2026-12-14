@@ -13,6 +13,7 @@
 # Rutas de la API:
 #   GET  /puntuaciones  -> las 20 mejores (publico, sin sesion).
 #   POST /partidas      -> abre una partida individual del Jugador 1 (requiere sesion de Cognito).
+#                          Maximo 40 por hora por cuenta (limite por usuario, sin costo extra).
 #   POST /puntuaciones  -> guarda la puntuacion de esa partida, una sola vez (requiere sesion).
 #
 # Identidad: el jugador es su "sub" de Cognito (unico; los nicknames pueden repetirse). El nombre
@@ -133,7 +134,7 @@ Resources:
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !GetAtt FunctionLogGroup.Arn
               - Effect: Allow
-                Action: [dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem]
+                Action: [dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem]
                 Resource: !GetAtt ScoresTable.Arn
               # Solo lectura del nickname de los jugadores, y solo en este grupo de usuarios
               - Effect: Allow
@@ -179,7 +180,7 @@ Resources:
           'use strict';
           // Ranking de Voz de Combate. Nada de lo que manda el navegador se da por bueno.
           const crypto = require('node:crypto');
-          const { DynamoDBClient, PutItemCommand, DeleteItemCommand, QueryCommand } = require('@aws-sdk/client-dynamodb');
+          const { DynamoDBClient, PutItemCommand, DeleteItemCommand, QueryCommand, UpdateItemCommand } = require('@aws-sdk/client-dynamodb');
           const { CognitoIdentityProviderClient, ListUsersCommand } = require('@aws-sdk/client-cognito-identity-provider');
           const db = new DynamoDBClient({});
           const idp = new CognitoIdentityProviderClient({});
@@ -206,6 +207,11 @@ Resources:
           };
           const TOP = 20;
           const RUN_HOURS = 4; // una partida abierta vence a las 4 h
+          // Limite por cuenta (sub): partidas del ranking mundial que se pueden abrir por hora.
+          // Frena a un usuario con sesion que abuse; sin sesion, API Gateway rechaza antes (401).
+          const RUNS_PER_HOUR = 40;
+          const TOP_CACHE_MS = 10000; // el ranking publico se guarda 10 s en memoria (menos lecturas)
+          let topCache = null; // { at, data }
           const CLOCK_SLACK = 10; // s de tolerancia entre el reloj del juego y el del servidor
 
           const isInt = (v) => Number.isSafeInteger(v) && v >= 0;
@@ -277,6 +283,7 @@ Resources:
           }
 
           async function top() {
+            if (topCache && Date.now() - topCache.at < TOP_CACHE_MS) return topCache.data;
             const r = await db.send(new QueryCommand({
               TableName: TABLE,
               KeyConditionExpression: 'pk = :p',
@@ -286,15 +293,40 @@ Resources:
               ScanIndexForward: true,
               Limit: TOP,
             }));
-            return (r.Items || []).map((x) => ({
+            const data = (r.Items || []).map((x) => ({
               name: x.name.S, score: Number(x.score.N), time: Number(x.time.N),
               plane: x.plane.S, mission: x.mission.S, mode: x.mode.S, date: x.fecha.S,
             }));
+            topCache = { at: Date.now(), data };
+            return data;
+          }
+
+          // Cuenta las partidas de esta hora para esta cuenta, de forma atomica. false = limite alcanzado.
+          async function takeRunSlot(sub) {
+            const hour = Math.floor(Date.now() / 3600000);
+            try {
+              await db.send(new UpdateItemCommand({
+                TableName: TABLE,
+                Key: { pk: { S: `LIMIT#${sub}` }, sk: { S: `H#${hour}` } },
+                UpdateExpression: 'ADD #c :uno SET expira = :exp',
+                ConditionExpression: 'attribute_not_exists(#c) OR #c < :max',
+                ExpressionAttributeNames: { '#c': 'cuenta' },
+                ExpressionAttributeValues: {
+                  ':uno': { N: '1' }, ':max': { N: String(RUNS_PER_HOUR) },
+                  ':exp': { N: String((hour + 2) * 3600) }, // se borra solo (TTL) dos horas despues
+                },
+              }));
+              return true;
+            } catch (err) {
+              if (err.name === 'ConditionalCheckFailedException') return false;
+              throw err;
+            }
           }
 
           async function startRun(sub, b) {
             // Solo partidas individuales del Jugador 1 (lo que declara el juego; ver la nota de arriba)
             if (!b || b.players !== 1 || b.slot !== 1) return reply(400, { error: 'solo partidas individuales del Jugador 1' });
+            if (!(await takeRunSlot(sub))) return reply(429, { error: 'demasiadas partidas: espera un rato' });
             const runId = crypto.randomUUID();
             const now = Date.now();
             await db.send(new PutItemCommand({
@@ -350,6 +382,7 @@ Resources:
                 mission: { S: parts.mission }, mode: { S: parts.mode }, fecha: { S: date },
               },
             }));
+            topCache = null; // la proxima consulta ya incluye esta puntuacion
             return reply(201, { name, score: v.score, time: parts.time, plane: parts.plane, mission: parts.mission, mode: parts.mode, date });
           }
 

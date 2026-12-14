@@ -1,6 +1,6 @@
 # Voz de Combate — plan de implementación para Claude
 
-## Decisiones vigentes (13 de diciembre de 2026, versión 1.4.0)
+## Decisiones vigentes (13 de diciembre de 2026, versión 1.4.1, publicada en AWS)
 
 Este plan es la especificación original. Donde choque con esta lista, manda la lista:
 
@@ -23,13 +23,14 @@ Este plan es la especificación original. Donde choque con esta lista, manda la 
   - Amplify Hosting en **us-east-2**, con despliegue manual por zip y sin conectar GitHub;
   - el juego solo arranca en su dominio de Amplify y en localhost;
   - **no se crean buckets de S3**: Amplify los administra por dentro.
-- **Cuentas con Cognito: hechas.** Grupo de usuarios en us-east-2 con la página de inicio de sesión de Cognito (PKCE, cliente público sin secreto, tokens solo en memoria). Se entra y se registra desde el menú, el ranking y los resultados, también por voz. Direcciones permitidas: Amplify y `http://localhost:8080/` (quitar localhost antes de entregar).
+- **Cuentas con Cognito: hechas.** Grupo de usuarios en us-east-2 con la página de inicio de sesión de Cognito (PKCE, cliente público sin secreto, tokens solo en memoria). Se entra y se registra desde el menú, el ranking y los resultados, también por voz. Direcciones permitidas: Amplify y `http://localhost:8080/` (localhost se mantiene a propósito (decisión del 13/12): permite probar en el equipo del desarrollador; no es un riesgo, porque solo apunta a la propia computadora de quien abre la página y guardar sigue pidiendo sesión).
 - **Jugadores y cuenta:** sin sesión, los 3 jugadores son invitados (ranking local). Con sesión, el Jugador 1 usa el nickname de Cognito (no editable mientras dure la sesión); los jugadores 2 y 3 siguen invitados. El nombre local y las huellas de voz nunca se sobrescriben; al cerrar sesión vuelve el nombre local.
 - **Ranking mundial (API Gateway HTTP API + Lambda + DynamoDB):** **opción A, CloudFormation**, en [infra/ranking.yml](../infra/ranking.yml). Lo crea el dueño del proyecto en su cuenta; Claude no despliega. **Stack `vdc-ranking` creado el 13/12**; el juego ya apunta a su API.
   - Solo partidas individuales del Jugador 1 con sesión, misma identidad (`sub`) al empezar y al terminar, una sola vez por partida, score recalculado en la Lambda.
   - El nombre lo pone el servidor: nickname del token verificado o, si no viene, de Cognito (`ListUsers`, solo lectura, solo este grupo de usuarios). El correo nunca se guarda ni se muestra.
   - El servidor rechaza partidas declaradas de 2 o 3 jugadores; la sesión prueba la cuenta, no que la persona jugó sola.
   - Sin conexión o con la sesión vencida, el resultado queda en el ranking local.
+  - **Límite por cuenta: 40 partidas por hora**, en código (Lambda + DynamoDB), sin WAF ni otros servicios pagos. Cero gasto: decisión del 13/12.
   - Pestañas Mundial (pública) y Local en «Mejores puntuaciones».
   - Opción A: CloudFormation (recomendada).
   - Opción B: a mano en la consola.

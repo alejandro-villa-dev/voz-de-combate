@@ -665,11 +665,12 @@ async function startGame() {
  */
 function startWorldRun() {
   const e = eligibility();
-  const w = { ...e, startSub: currentUser()?.sub ?? null, runId: null, runPromise: null, sent: false };
+  const w = { ...e, startSub: currentUser()?.sub ?? null, runId: null, runFail: null, runPromise: null, sent: false };
   if (e.ok) {
-    w.runPromise = worldApi.startRun({ players: 1, slot: 1 }).then((id) => {
-      w.runId = id;
-      if (!id) log.warn('Ranking mundial: no se pudo abrir la partida en AWS; el resultado quedará en local');
+    w.runPromise = worldApi.startRun({ players: 1, slot: 1 }).then(({ runId, reason }) => {
+      w.runId = runId;
+      w.runFail = reason; // offline, sesión vencida, límite por hora o rechazo
+      if (!runId) log.warn(`Ranking mundial: no se pudo abrir la partida en AWS (${reason}); el resultado quedará en local`);
     });
   }
   state.world = w;
@@ -696,7 +697,9 @@ async function submitWorld(c) {
   await w.runPromise;
   const check = endCheck({ startSub: w.startSub, user: currentUser(), runId: w.runId });
   if (check !== 'ok') {
-    el.textContent = `🏠 ${WORLD_NOTICE[check]}`;
+    // Si AWS no abrió la partida, se dice por qué (p. ej. el límite de partidas por hora)
+    const why = check === 'offline' && WORLD_NOTICE[w.runFail] ? w.runFail : check;
+    el.textContent = `🏠 ${WORLD_NOTICE[why]}`;
     return;
   }
   const res = await worldApi.submit({

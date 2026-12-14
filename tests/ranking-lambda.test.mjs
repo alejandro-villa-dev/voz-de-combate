@@ -30,15 +30,19 @@ const mod = (name, src) => {
 mod('client-dynamodb', `
 const store = new Map();
 class C { constructor(i) { this.input = i; } }
-class PutItemCommand extends C {} class DeleteItemCommand extends C {} class QueryCommand extends C {}
+class PutItemCommand extends C {} class DeleteItemCommand extends C {} class QueryCommand extends C {} class UpdateItemCommand extends C {}
+let queries = 0;
 const key = (k) => k.pk.S + '|' + k.sk.S;
 const fail = () => { const e = new Error('condición'); e.name = 'ConditionalCheckFailedException'; throw e; };
 class DynamoDBClient { async send(c) { const i = c.input;
   if (c instanceof PutItemCommand) { if (i.ConditionExpression && store.has(key(i.Item))) fail(); store.set(key(i.Item), i.Item); return {}; }
   if (c instanceof DeleteItemCommand) { const it = store.get(key(i.Key)); if (!it || it.sub.S !== i.ExpressionAttributeValues[':u'].S) fail(); store.delete(key(i.Key)); return { Attributes: it }; }
-  if (c instanceof QueryCommand) { const items = [...store.values()].filter((x) => x.pk.S === 'TOP').sort((a, b) => (a.sk.S < b.sk.S ? -1 : 1)).slice(0, i.Limit);
+  if (c instanceof UpdateItemCommand) { const k = key(i.Key); const cur = Number(store.get(k)?.cuenta?.N ?? 0);
+    if (cur >= Number(i.ExpressionAttributeValues[':max'].N)) fail();
+    store.set(k, { ...i.Key, cuenta: { N: String(cur + 1) }, expira: i.ExpressionAttributeValues[':exp'] }); return {}; }
+  if (c instanceof QueryCommand) { queries++; const items = [...store.values()].filter((x) => x.pk.S === 'TOP').sort((a, b) => (a.sk.S < b.sk.S ? -1 : 1)).slice(0, i.Limit);
     return { Items: items.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => ['name','score','time','plane','mission','mode','fecha'].includes(k)))) }; } } }
-module.exports = { DynamoDBClient, PutItemCommand, DeleteItemCommand, QueryCommand, store };`);
+module.exports = { DynamoDBClient, PutItemCommand, DeleteItemCommand, QueryCommand, UpdateItemCommand, store, queries: () => queries };`);
 mod('client-cognito-identity-provider', `
 const users = new Map(); const calls = [];
 class ListUsersCommand { constructor(i) { this.input = i; } }
@@ -51,7 +55,7 @@ const req = createRequire(join(dir, 'x.js'));
 process.env.TABLE = 'tabla';
 process.env.USER_POOL_ID = 'us-east-2_Prueba';
 const L = req('./index.js');
-const { store } = req('@aws-sdk/client-dynamodb');
+const { store, queries } = req('@aws-sdk/client-dynamodb');
 const idp = req('@aws-sdk/client-cognito-identity-provider');
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -162,6 +166,8 @@ test('Lambda: antitrampas (tiempo real, score imposible, datos basura)', async (
 
 test('Lambda: el ranking público no expone sub ni correo; top 20 con desempate por menor tiempo', async () => {
   store.clear();
+  await call('GET /puntuaciones', null); // vacía la memoria de 10 s de pruebas anteriores
+  await new Promise((r) => setTimeout(r, 0));
   const a = await openRun({ sub: ANA }, 1000);
   await call('POST /puntuaciones', { sub: ANA }, { ...parts, runId: a, killPoints: 10, itemPoints: 0, time: 600 });
   const b = await openRun({ sub: BETO }, 1000);
@@ -187,4 +193,31 @@ test('infra/ranking.yml es solo ASCII (al subirlo, CloudFormation cambió los ac
   assert.equal(bad.length, 0, `caracteres no ASCII: ${[...new Set(bad)].join(' ')}`);
   // Los mensajes siguen con acento gracias a los escapes \uXXXX del código
   assert.equal(L.validate({ ...parts, mission: '9-9' }).reason, 'misión desconocida');
+});
+
+test('Lambda: límite por cuenta de 40 partidas por hora (otra cuenta no se ve afectada)', async () => {
+  const CARLA = '22222222-3333-4444-5555-666666666666';
+  idp.users.set(CARLA, 'Carla');
+  for (let i = 0; i < 40; i++) assert.equal((await call('POST /partidas', { sub: CARLA }, { players: 1, slot: 1 })).status, 201);
+  const r = await call('POST /partidas', { sub: CARLA }, { players: 1, slot: 1 });
+  assert.equal(r.status, 429);
+  assert.match(r.body.error, /espera/);
+  assert.equal((await call('POST /partidas', { sub: BETO }, { players: 1, slot: 1 })).status, 201, 'otra cuenta sigue jugando');
+  // El contador vence solo (TTL) y no aparece en el ranking público
+  const lim = [...store.values()].find((x) => x.pk.S === `LIMIT#${CARLA}`);
+  assert.ok(Number(lim.expira.N) > Date.now() / 1000);
+  assert.ok(!JSON.stringify((await call('GET /puntuaciones', null)).body).includes(CARLA));
+});
+
+test('Lambda: el ranking público se guarda 10 s en memoria y se refresca al guardar una puntuación', async () => {
+  const before = queries();
+  await call('GET /puntuaciones', null);
+  await call('GET /puntuaciones', null);
+  await call('GET /puntuaciones', null);
+  assert.ok(queries() - before <= 1, 'tres consultas seguidas leen la tabla como mucho una vez');
+  const runId = await openRun({ sub: ANA });
+  assert.equal((await call('POST /puntuaciones', { sub: ANA }, { ...parts, runId })).status, 201);
+  const n = queries();
+  await call('GET /puntuaciones', null);
+  assert.equal(queries(), n + 1, 'tras guardar, la siguiente consulta lee la tabla');
 });

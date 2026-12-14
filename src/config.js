@@ -1,7 +1,7 @@
 // Configuración central del juego. Los valores son ajustables durante las pruebas.
 
 /** Versión del juego (se muestra en el menú; historial en CHANGELOG.md). */
-export const GAME_VERSION = '1.4.0';
+export const GAME_VERSION = '1.4.1';
 
 export const VIEW = {
   width: 540, // resolución lógica del marco 9:16 completo

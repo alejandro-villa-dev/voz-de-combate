@@ -217,6 +217,7 @@ El juego corre en el navegador, así que **ningún dato que llegue desde ahí se
   - Solo pueden guardar puntuaciones los jugadores con sesión de **Cognito**. API Gateway comprueba el token (firma, emisor, vigencia y cliente) antes de llamar a la Lambda.
   - Cada partida se abre en el servidor a nombre del `sub` de quien la abre, y su puntuación se acepta **una sola vez**, solo de esa misma cuenta y solo si el tiempo real transcurrido cuadra con el tiempo declarado.
   - **El nombre lo pone el servidor:** el nickname sale del token verificado o, si el token no lo trae (el token de acceso no lo incluye), se pide a Cognito con `ListUsers` (permiso de solo lectura, limitado al grupo de usuarios del juego). El nombre que mande el navegador se ignora.
+  - **Límite por cuenta:** cada cuenta puede abrir como máximo 40 partidas del ranking mundial por hora (contador en DynamoDB que se borra solo). Sin sesión, API Gateway rechaza antes de llegar a la Lambda y aplica el límite general de 5 peticiones por segundo (picos de 10). La Lambda corre como máximo 5 veces a la vez y guarda el ranking público 10 s en memoria.
   - **Solo partidas individuales:** el servidor rechaza partidas declaradas con 2 o 3 jugadores o de otro jugador que no sea el 1. Es lo que declara el juego: la sesión prueba quién es la cuenta, **no** garantiza que esa persona jugó sola frente a la pantalla.
   - **API Gateway** limita la cantidad de peticiones.
   - **DynamoDB** solo lo escribe la Lambda.

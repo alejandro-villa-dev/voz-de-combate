@@ -2,7 +2,16 @@
 
 La versión actual se ve abajo del menú principal y en la consola del navegador.
 
-## 1.4.0 — 13 de diciembre de 2026 (en GitHub; sin publicar en AWS)
+## 1.4.1 — 13 de diciembre de 2026 (publicada en AWS, despliegue 10)
+
+- **Límite por cuenta en el ranking mundial:** como máximo **40 partidas por hora** por cuenta de Cognito (`sub`). Se cuenta en la Lambda con un contador atómico en la misma tabla, que se borra solo (TTL). No usa servicios pagos.
+- Si se alcanza el límite, la partida se juega igual y el juego avisa que cuenta solo en el ranking local. El aviso es distinto de «sin conexión».
+- El ranking público se guarda **10 s en memoria** en la Lambda: muchas consultas seguidas no leen la tabla cada vez. Al guardar una puntuación se refresca.
+- La Lambda suma el permiso `dynamodb:UpdateItem`, solo sobre su tabla.
+- Lo que no cubre: quien ataca **sin sesión** no tiene «usuario». API Gateway lo rechaza antes de la Lambda (401) y lo frena el límite general de 5 peticiones por segundo. Limitar por IP requeriría AWS WAF, que tiene costo.
+- 4 pruebas nuevas (121 en total).
+
+## 1.4.0 — 13 de diciembre de 2026 (publicada en AWS, despliegue 9)
 
 - **Invitados y cuenta:** sin sesión, los jugadores 1, 2 y 3 son invitados y van al ranking local. Con sesión de Cognito, el **Jugador 1** usa el **nickname** de la cuenta (bloqueado mientras dure la sesión, con 🔒); los jugadores 2 y 3 siguen como invitados. El nombre local y las huellas de voz no se tocan: al cerrar sesión vuelve el nombre original.
 - **Ranking mundial** (infra/ranking.yml, por crear en AWS):

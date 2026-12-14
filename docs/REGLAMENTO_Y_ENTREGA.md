@@ -44,9 +44,10 @@ Estado al 13 de diciembre de 2026:
 - [x] Stack del ranking `vdc-ranking` creado en CloudFormation; su `ApiUrl` está en el juego y en la CSP.
 - [x] Puntuación real guardada en el ranking mundial desde localhost con sesión (13/12).
 - [x] Update stack con `infra/ranking.yml` sin acentos (13/12, sin reemplazar recursos; datos intactos).
-- [ ] Publicar la versión 1.4.0 en Amplify (con las cabeceras nuevas) y guardar una puntuación desde el sitio de AWS.
-- [ ] Antes de entregar: dejar `AllowedOrigins` del stack solo con el sitio de Amplify (Update stack).
-- [ ] Antes de entregar: quitar `http://localhost:8080/` de las direcciones permitidas del cliente de Cognito.
+- [x] Versión 1.4.0 publicada en Amplify (despliegue 9) con las cabeceras que permiten la API; el sitio de AWS muestra el ranking mundial.
+- [x] Versión 1.4.1 (límite de 40 partidas por hora por cuenta): stack `vdc-ranking` actualizado con vista previa (solo cambian la Lambda, su rol y la integración; la tabla sigue intacta) y publicada en Amplify (despliegue 10).
+- [ ] Guardar una puntuación jugando desde el sitio de AWS (para el video).
+- [x] `localhost` en Cognito y en `AllowedOrigins` del stack: se mantiene a propósito (decisión del 13/12): permite probar en el equipo del desarrollador; no es un riesgo, porque solo apunta a la propia computadora de quien abre la página y guardar sigue pidiendo sesión. Se puede quitar en cualquier momento sin perder datos.
 - [ ] Documento de AWS con diagrama (`docs/AWS.md`) y capturas del README al día.
 - [ ] Alerta de presupuesto en AWS.
 - [ ] Un video por equipo de máximo 5 minutos. Superar el límite descalifica de la elección del ganador. Incluir objetivos, componentes, demostración funcional y uso de AWS. Si se muestra código, omitir información sensible.
