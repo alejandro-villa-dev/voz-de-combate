@@ -294,7 +294,7 @@ El juego corre en el navegador, así que **ningún dato que llegue desde ahí se
 Requisitos: **Node.js 20.19.1 (versión probada)** y un navegador moderno (mejor **Google Chrome**). No hay dependencias que instalar.
 
 ```bash
-node tools/get-vosk.mjs     # una vez: baja Vosk y el modelo en español a assets/voz/ (no están en git)
+node tools/get-vosk.mjs     # una vez: baja Vosk y el modelo en español a assets/voz/ (no están en git).
 node tools/serve.mjs        # abre http://localhost:8080
 ```
 
