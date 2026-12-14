@@ -110,7 +110,7 @@ Sigue la campaña desde el mensaje de los Kódex hasta la pantalla final. Cada m
 Por ejemplo, en el primer mundo, 100 puntos por enemigos durante 30 segundos y dos ítems dan **3 400 puntos**. Los dos ítems aportan 400 puntos después de la multiplicación.
 
 - **La puntuación se toma** al pasar cada misión y cada mundo, al terminar el juego y al perder todas las vidas. Si sales desde la pausa, cuenta la última puntuación tomada.
-- El ranking muestra el **modo de juego** de cada partida: **Voz**, **Teclado** o **Voz/Teclado**.
+- **El juego se juega con la voz.** El teclado existe solo como prueba. Al terminar la partida, el ranking indica el **modo de juego** de cada resultado: **Voz**, **Teclado** o **Voz/Teclado**.
 
 ## Perfiles y ranking mundial
 
@@ -304,7 +304,7 @@ En otra terminal, ejecuta `node --test tests/` para correr las 121 pruebas de la
 `get-vosk.mjs` comprueba la huella SHA-256 de cada descarga y adapta el motor para que funcione con la política de seguridad del juego (sin `eval`).
 
 - Pulsa **Juego nuevo**, elige cuántos jugadores son, pulsa **Jugar** junto a tu nombre, elige avión, permite el micrófono y supera la prueba de voz.
-- **Teclado de prueba** (sin voz): ← → mover · Espacio pium · B bomba · ↑ pushhh · Esc pausa.
+- **Teclado de prueba** (sin voz): ← → mover · Espacio pium · B bomba · ↑ pushhh · Esc pausa. Sirve solo para probar; el juego está pensado para la voz y el ranking marca las partidas jugadas con teclado.
 - **Android:** conecta el teléfono por USB, ejecuta `adb reverse tcp:8080 tcp:8080` y abre `http://localhost:8080` en Chrome del teléfono.
 - **¿No te reconoce?** Abre `http://localhost:8080/diagnostico-voz.html`: muestra el nivel del micrófono, lo que oye el reconocedor y la orden detectada.
 - Parámetros de prueba (solo en localhost): `?debug` (texto oído; en localhost, la consola del servidor muestra lo que oye y hace el juego), `?demo` (juega solo), `?mision=2-1`, `?jefe`.
@@ -345,6 +345,7 @@ El ranking mundial muestra el alias, los puntos, el tiempo, el avión, la misió
 
 ## Recursos y autoría
 
+- **Equipo:** participación individual de **Alejandro Villa (DemWolf)**.
 - Código, diseño del juego, música y efectos sintetizados: creados durante la hackathon (11–14 de diciembre de 2026).
 - Reconocimiento de voz en el navegador: [Vosk](https://alphacephei.com/vosk/) y su modelo pequeño en español (Alpha Cephei, Apache 2.0) con [vosk-browser](https://github.com/ccoreilly/vosk-browser) (Apache 2.0). Se descargan con `tools/get-vosk.mjs`; no se copian en este repositorio.
 - Imágenes y modelos 3D: generados con herramientas de IA durante el evento y adaptados al juego (render cenital en Blender y conversión a WebP). Los aviones, enemigos y escenarios son ficticios.

@@ -48,10 +48,11 @@ Estado al 13 de diciembre de 2026:
 - [x] Versión 1.4.1 (límite de 40 partidas por hora por cuenta): stack `vdc-ranking` actualizado con vista previa (solo cambian la Lambda, su rol y la integración; la tabla sigue intacta) y publicada en Amplify (despliegue 10).
 - [ ] Guardar una puntuación jugando desde el sitio de AWS (para el video).
 - [x] `localhost` en Cognito y en `AllowedOrigins` del stack: se mantiene a propósito (decisión del 13/12): permite probar en el equipo del desarrollador; no es un riesgo, porque solo apunta a la propia computadora de quien abre la página y guardar sigue pidiendo sesión. Se puede quitar en cualquier momento sin perder datos.
-- [ ] Documento de AWS con diagrama (`docs/AWS.md`) y capturas del README al día.
+- [x] Documento de AWS con diagrama (`docs/AWS.md`) y capturas del README al día.
 - [ ] Alerta de presupuesto en AWS.
 - [ ] Un video por equipo de máximo 5 minutos. Superar el límite descalifica de la elección del ganador. Incluir objetivos, componentes, demostración funcional y uso de AWS. Si se muestra código, omitir información sensible.
-- [ ] Integrantes y envío en el canal oficial de Código Facilito antes del cierre.
+- [x] Integrantes: participación individual de Alejandro Villa (DemWolf), declarada en el README.
+- [ ] Envío en el canal oficial de Código Facilito antes del cierre.
 
 ## Guion sugerido del video
 
