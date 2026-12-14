@@ -214,6 +214,16 @@ Cuando dices «pium», el navegador ejecuta la ráfaga sin esperar una respuesta
 
 Cada cuenta puede abrir hasta **40 partidas mundiales por hora**. Si llega al límite, puede seguir jugando en local. Los controles detectan inconsistencias y envíos repetidos. El servidor no reproduce la simulación completa.
 
+### Costo: plan gratuito de AWS
+
+El proyecto está pensado para funcionar en el **plan gratuito de AWS**, usando solo los **créditos que AWS entrega con ese plan** y sin pagar nada de bolsillo.
+
+- **Sin servidores encendidos todo el tiempo:** Lambda y DynamoDB bajo demanda solo consumen cuando alguien consulta el ranking o guarda una partida.
+- **Sin servicios de pago adicionales:** no se usa AWS WAF. La protección contra abusos se hace en el propio código y en la configuración: 5 peticiones por segundo en API Gateway, 5 ejecuciones simultáneas de Lambda, 40 partidas por hora por cuenta y el ranking en memoria 10 segundos.
+- **Datos que se borran solos:** las partidas abiertas y los contadores vencen con TTL, y los registros de CloudWatch se conservan 7 días.
+- **Lo pesado ocurre en el navegador:** la voz, la partida y el dibujo no generan llamadas a AWS. Una partida mundial hace solo dos solicitudes a la API.
+- **Alerta de presupuesto activa:** AWS Budgets vigila un tope mensual de **1 USD**. Avisa por correo si aparece cualquier gasto que los créditos no cubran (desde 0,01 USD) y al llegar al 50 %, 80 % y 100 % del tope.
+
 <details>
 <summary><strong>Alojamiento, despliegue manual y configuración de la API</strong></summary>
 

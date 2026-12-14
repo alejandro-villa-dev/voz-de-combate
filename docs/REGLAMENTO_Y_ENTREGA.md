@@ -49,7 +49,7 @@ Estado al 13 de diciembre de 2026:
 - [ ] Guardar una puntuación jugando desde el sitio de AWS (para el video).
 - [x] `localhost` en Cognito y en `AllowedOrigins` del stack: se mantiene a propósito (decisión del 13/12): permite probar en el equipo del desarrollador; no es un riesgo, porque solo apunta a la propia computadora de quien abre la página y guardar sigue pidiendo sesión. Se puede quitar en cualquier momento sin perder datos.
 - [x] Documento de AWS con diagrama (`docs/AWS.md`) y capturas del README al día.
-- [ ] Alerta de presupuesto en AWS.
+- [x] Alerta de presupuesto en AWS: «gasto minimo codigo facilito», tope mensual de 1 USD con avisos desde 0,01 USD y al 50 %, 80 % y 100 %.
 - [ ] Un video por equipo de máximo 5 minutos. Superar el límite descalifica de la elección del ganador. Incluir objetivos, componentes, demostración funcional y uso de AWS. Si se muestra código, omitir información sensible.
 - [x] Integrantes: participación individual de Alejandro Villa (DemWolf), declarada en el README.
 - [ ] Envío en el canal oficial de Código Facilito antes del cierre.
